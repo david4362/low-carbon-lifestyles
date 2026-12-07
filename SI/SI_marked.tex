@@ -1,0 +1,914 @@
+\documentclass[12pt]{article}
+%DIF LATEXDIFF DIFFERENCE FILE
+%DIF DEL /dev/fd/11   Mon Dec  7 10:07:08 2026
+%DIF ADD SI.tex       Mon Dec  7 10:03:34 2026
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{natbib}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{url}
+
+\title{Supplementary Information\\
+Low-carbon lifestyles show substantially lower emissions with no sign of rebound}
+%DIF 17a17
+\author{\DIFaddbegin \DIFadd{David Andersson, Jakob Enlund, and Jonas Näss\'en}\DIFaddend } %DIF >
+%DIF -------
+\date{}
+%DIF PREAMBLE EXTENSION ADDED BY LATEXDIFF
+%DIF UNDERLINE PREAMBLE %DIF PREAMBLE
+\RequirePackage[normalem]{ulem} %DIF PREAMBLE
+\RequirePackage{color}\definecolor{RED}{rgb}{1,0,0}\definecolor{BLUE}{rgb}{0,0,1} %DIF PREAMBLE
+\providecommand{\DIFaddtex}[1]{{\protect\color{blue}\uwave{#1}}} %DIF PREAMBLE
+\providecommand{\DIFdeltex}[1]{{\protect\color{red}\sout{#1}}} %DIF PREAMBLE
+%DIF SAFE PREAMBLE %DIF PREAMBLE
+\providecommand{\DIFaddbegin}{} %DIF PREAMBLE
+\providecommand{\DIFaddend}{} %DIF PREAMBLE
+\providecommand{\DIFdelbegin}{} %DIF PREAMBLE
+\providecommand{\DIFdelend}{} %DIF PREAMBLE
+\providecommand{\DIFmodbegin}{} %DIF PREAMBLE
+\providecommand{\DIFmodend}{} %DIF PREAMBLE
+%DIF FLOATSAFE PREAMBLE %DIF PREAMBLE
+\providecommand{\DIFaddFL}[1]{\DIFadd{#1}} %DIF PREAMBLE
+\providecommand{\DIFdelFL}[1]{\DIFdel{#1}} %DIF PREAMBLE
+\providecommand{\DIFaddbeginFL}{} %DIF PREAMBLE
+\providecommand{\DIFaddendFL}{} %DIF PREAMBLE
+\providecommand{\DIFdelbeginFL}{} %DIF PREAMBLE
+\providecommand{\DIFdelendFL}{} %DIF PREAMBLE
+%DIF HYPERREF PREAMBLE %DIF PREAMBLE
+\providecommand{\DIFadd}[1]{\texorpdfstring{\DIFaddtex{#1}}{#1}} %DIF PREAMBLE
+\providecommand{\DIFdel}[1]{\texorpdfstring{\DIFdeltex{#1}}{}} %DIF PREAMBLE
+\providecommand{\DIFscaledelfig}{0.5}
+%DIF HIGHLIGHTGRAPHICS PREAMBLE %DIF PREAMBLE
+\RequirePackage{settobox} %DIF PREAMBLE
+\RequirePackage{letltxmacro} %DIF PREAMBLE
+\newsavebox{\DIFdelgraphicsbox} %DIF PREAMBLE
+\newlength{\DIFdelgraphicswidth} %DIF PREAMBLE
+\newlength{\DIFdelgraphicsheight} %DIF PREAMBLE
+% store original definition of \includegraphics %DIF PREAMBLE
+\LetLtxMacro{\DIFOincludegraphics}{\includegraphics} %DIF PREAMBLE
+\providecommand{\DIFaddincludegraphics}[2][]{{\color{blue}\fbox{\DIFOincludegraphics[#1]{#2}}}} %DIF PREAMBLE
+\providecommand{\DIFdelincludegraphics}[2][]{% %DIF PREAMBLE
+\sbox{\DIFdelgraphicsbox}{\DIFOincludegraphics[#1]{#2}}% %DIF PREAMBLE
+\settoboxwidth{\DIFdelgraphicswidth}{\DIFdelgraphicsbox} %DIF PREAMBLE
+\settoboxtotalheight{\DIFdelgraphicsheight}{\DIFdelgraphicsbox} %DIF PREAMBLE
+\scalebox{\DIFscaledelfig}{% %DIF PREAMBLE
+\parbox[b]{\DIFdelgraphicswidth}{\usebox{\DIFdelgraphicsbox}\\[-\baselineskip] \rule{\DIFdelgraphicswidth}{0em}}\llap{\resizebox{\DIFdelgraphicswidth}{\DIFdelgraphicsheight}{% %DIF PREAMBLE
+\setlength{\unitlength}{\DIFdelgraphicswidth}% %DIF PREAMBLE
+\begin{picture}(1,1)% %DIF PREAMBLE
+\thicklines\linethickness{2pt} %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,0){\framebox(1,1){}}}% %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,0){\line( 1,1){1}}}% %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,1){\line(1,-1){1}}}% %DIF PREAMBLE
+\end{picture}% %DIF PREAMBLE
+}\hspace*{3pt}}} %DIF PREAMBLE
+} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddbegin}{\DIFaddbegin} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddend}{\DIFaddend} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelbegin}{\DIFdelbegin} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelend}{\DIFdelend} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddbegin}{\DIFOaddbegin \let\includegraphics\DIFaddincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddend}{\DIFOaddend \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelbegin}{\DIFOdelbegin \let\includegraphics\DIFdelincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelend}{\DIFOaddend \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddbeginFL}{\DIFaddbeginFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddendFL}{\DIFaddendFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelbeginFL}{\DIFdelbeginFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelendFL}{\DIFdelendFL} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddbeginFL}{\DIFOaddbeginFL \let\includegraphics\DIFaddincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddendFL}{\DIFOaddendFL \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelbeginFL}{\DIFOdelbeginFL \let\includegraphics\DIFdelincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelendFL}{\DIFOaddendFL \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+%DIF AMSMATHULEM PREAMBLE %DIF PREAMBLE
+\makeatletter %DIF PREAMBLE
+\let\sout@orig\sout %DIF PREAMBLE
+\renewcommand{\sout}[1]{\ifmmode\text{\sout@orig{\ensuremath{#1}}}\else\sout@orig{#1}\fi} %DIF PREAMBLE
+\makeatother %DIF PREAMBLE
+%DIF COLORLISTINGS PREAMBLE %DIF PREAMBLE
+\RequirePackage{listings} %DIF PREAMBLE
+\RequirePackage{color} %DIF PREAMBLE
+\lstdefinelanguage{DIFcode}{ %DIF PREAMBLE
+%DIF DIFCODE_UNDERLINE %DIF PREAMBLE
+  moredelim=[il][\color{red}\sout]{\%DIF\ <\ }, %DIF PREAMBLE
+  moredelim=[il][\color{blue}\uwave]{\%DIF\ >\ } %DIF PREAMBLE
+} %DIF PREAMBLE
+\lstdefinestyle{DIFverbatimstyle}{ %DIF PREAMBLE
+	language=DIFcode, %DIF PREAMBLE
+	basicstyle=\ttfamily, %DIF PREAMBLE
+	columns=fullflexible, %DIF PREAMBLE
+	keepspaces=true %DIF PREAMBLE
+} %DIF PREAMBLE
+\lstnewenvironment{DIFverbatim}[1][]{\lstset{style=DIFverbatimstyle}}{} %DIF PREAMBLE
+\lstnewenvironment{DIFverbatim*}[1][]{\lstset{style=DIFverbatimstyle,showspaces=true}}{} %DIF PREAMBLE
+\lstset{extendedchars=\true,inputencoding=utf8}
+
+%DIF END PREAMBLE EXTENSION ADDED BY LATEXDIFF
+
+\begin{document}
+\maketitle
+\onehalfspacing
+
+\section*{Contents}
+S1. Data, recruitment, and ethical approvals \\
+S2. Sample construction, data quality, and descriptive characteristics \\
+S3. Carbon footprint estimation and domain mapping \\
+S4. Survey measures and identity construction \\
+S5. Variable construction \\
+S6. Model specification and robustness checks \\
+S7. Key regression coefficients \\
+S8. Distributional analysis of indirect effects \\
+S9. Proportional re-spending benchmark \\
+S10. Inverse-probability weighting robustness check \\
+S11. Income and urban/rural sensitivity \\
+S12. Composition of indirect differences across broad domains \\
+S13. Green-sample replication robustness \\
+S14. Recategorised-transactions robustness \\
+S15. Data and code availability
+
+% =========================================================
+% S1
+% =========================================================
+\section*{S1. Data, recruitment, and ethical approvals}
+
+Participants were recruited during Spring 2024 via Sweden's national digital mailbox service (\emph{Mina meddelanden}), to which around 85\% of the adult population is connected \citep{digg_mina_meddelanden_2025w48,scb_befolk_manad_ckm_2025}.
+Invitations provided general information about a study on household consumption patterns and included a link to the baseline survey, followed by instructions for downloading the research app (\emph{Konsumtionskollen}). Participants were not informed in advance that individual carbon footprints would be analysed, reducing the risk of priming or selection based on environmental concern. The recruitment, consent, and data-handling procedures were covered by an approved ethics protocol; ethical approval was granted by the Swedish Ethical Review Authority (Ref.\ 2024-01766-02).
+
+The sampling frame was drawn from Statistics Sweden population registers using two parallel invitation streams. (i)~A \emph{random-sample frame} of
+approximately 80{,}000 individuals, randomly drawn from the population of adults in single-adult households---children up to age 14 permitted in the household---connected to a digital mailbox. (ii)~A \emph{green oversample frame} of approximately 100{,}000 individuals, drawn from electoral districts (\emph{valkretsar}) in which the Green Party (Milj\"opartiet) received a substantially higher vote share than the national average. Together the two streams comprise an invitation frame of approximately 180{,}000 individuals. Eligibility required a smartphone with eID (BankID), account linkage via a secure banking interface, and consent for survey participation and registry linkage.
+
+The green oversample was recruited using the same procedure and eligibility criteria as the random sample but is non-random by design. It is not part of the primary analytical sample; it serves only as an independent verification sample for the main results (Section~S13). All demographic benchmarks reported below therefore refer to the random-sample frame.
+
+Of the approximately 80{,}000 individuals invited in the random-sample stream, 2{,}347 \DIFaddbegin \DIFadd{(2.9\%) }\DIFaddend installed the app, successfully linked at least one bank account, and consented to registry linkage. Table~\ref{tab:sample_flow} summarises the data-quality filters subsequently applied to this group, yielding a final analytical sample of 1{,}297 \DIFdelbegin \DIFdel{single-adult households---approximately }\DIFdelend \DIFaddbegin \DIFadd{participants (}\DIFaddend 1.6\% of \DIFdelbegin \DIFdel{the random-sample invitations.
+}\DIFdelend \DIFaddbegin \DIFadd{invitations). The low uptake means random invitation should not be confused with random participation; inverse-probability weighting addresses observed frame differences only.
+}\DIFaddend
+
+% =========================================================
+% S2
+% =========================================================
+\section*{S2. Sample construction, data quality, and descriptive characteristics}
+
+\subsection*{S2.1 Sample construction and data-quality filters}
+Table~\ref{tab:sample_flow} summarises the sample flow from invitation to the final analytical sample.
+
+\begin{table}[ht]
+\centering
+\caption{Sample flow for the random-sample stream.}
+\label{tab:sample_flow}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Stage & Excluded & Remaining \\
+\midrule
+Invited (random-sample frame)               &      & $\approx$80{,}000 \\
+Installed app, linked bank, and consented   &      & 2{,}347 \\
+\midrule
+\quad Multi-adult households                & 352  & 1{,}995 \\
+\quad $<$12 consecutive qualifying months   & 682  & 1{,}313 \\
+\quad Unknown education level               & 2    & 1{,}311 \\
+\quad Credit-card transfers $>$30\% of total spending & 14 & 1{,}297 \\
+\midrule
+\textbf{Final analytical sample}            &      & \textbf{1{,}297} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize\raggedright
+\textit{Notes:} The final analytical sample is $\approx$1.6\% of the
+$\approx$80{,}000 random-sample invitations\DIFdelbeginFL \DIFdelFL{(}\DIFdelendFL \DIFaddbeginFL \DIFaddFL{; }\DIFaddendFL 2{,}347/80{,}000 $\approx$2.9\% installed the app, linked \DIFdelbeginFL \DIFdelFL{a }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{at least one }\DIFaddendFL bank account, and consented\DIFdelbeginFL \DIFdelFL{). Households whose }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{. The invitation frame was random, but participation and retention were not. A one-adult household may include children up to age 14; child-related spending in linked accounts is not separately identified, and purchases paid by another parent or another unlinked account are not observed. Households whose recorded }\DIFaddendFL credit-card transfers exceed 30\% of \DIFdelbeginFL \DIFdelFL{total }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{recorded }\DIFaddendFL spending are excluded because \DIFdelbeginFL \DIFdelFL{their }\DIFdelendFL downstream spending cannot be attributed to consumption domains\DIFaddbeginFL \DIFaddFL{; the remaining sample is not independently verified to include every credit-card account}\DIFaddendFL . The green oversample frame ($\approx$100{,}000 invited) yielded 2{,}008 valid app linkages and, after the identical filtering, the $N=1{,}909$ replication sample analysed in Section~S13.\par}
+\end{table}
+
+\DIFaddbegin \DIFadd{Lifestyle groups are not mutually exclusive. In the analytical sample, 56.3\% are car-free, 72.0\% are flight-free, and 13.6\% are meat-free; 38.9\% are both car-free and flight-free, and 6.3\% meet all three definitions. These are sample proportions, not estimates of national lifestyle prevalence. Each regression compares participants with and without one lifestyle indicator, adjusted for the specified covariates; overlapping lifestyle indicators do not define mutually exclusive groups. The full eight-cell cross-classification is provided in }\texttt{\DIFadd{../results/lifestyle\_overlap.csv}}\DIFadd{.
+}
+
+\DIFaddend \subsection*{S2.2 Descriptive characteristics of the analytical sample}
+%There is no text under this heading? Can it be combined with another heading?
+
+\begin{table}[!htbp]
+\centering \small
+\caption{Continuous descriptive statistics for the analytical sample ($N=1{,}297$).}
+\label{tab:desc_cont}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Variable} & \textbf{Mean} & \textbf{SD} & \textbf{Median} \\
+\midrule
+Monthly CO$_2$e (kg)            & 448     & 343     & 387 \\
+Monthly spending (SEK)          & 29{,}046 & 17{,}810 & 26{,}635 \\
+Monthly disposable income (SEK) & 34{,}796 & 19{,}801 & 33{,}515 \\
+ESI score ($z$)                 & 0.00    & 1.00    & 0.03 \\
+\bottomrule
+\end{tabular}
+\smallskip
+
+{\footnotesize\raggedright
+\textit{Notes:} Households are observed for exactly 12 consecutive months by construction. ESI is $z$-standardised within the sample, so its mean and SD are 0 and 1 by construction.\par}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Categorical descriptive statistics from exported Table 1.}
+\label{tab:desc_cat}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Variable} & \textbf{N} & \textbf{Percent} \\
+\midrule
+Sex: male & 573 & 44.2 \\
+Sex: female & 724 & 55.8 \\
+Age: 18--29 & 362 & 27.9 \\
+Age: 30--44 & 529 & 40.8 \\
+Age: 45--65 & 384 & 29.6 \\
+Age: 65+ & 22 & 1.7 \\
+Car-free & 730 & 56.3 \\
+Flight-free & 934 & 72.0 \\
+Meat-free & 177 & 13.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\DIFaddbegin \DIFadd{The three lifestyle indicators overlap: 505 participants (38.9\%) are both car-free and flight-free, and 81 (6.3\%) meet all three definitions. The full eight-cell cross-classification is provided in }\texttt{\DIFadd{results/lifestyle\_overlap.csv}}\DIFadd{. Lifestyle prevalence in this participating sample should not be read as national prevalence.
+}
+
+\DIFaddend \subsection*{S2.3 Benchmarking and external validity}
+Table~\ref{tab:benchmarking} compares the analytical sample with the
+random-sample frame ($N\approx 80{,}000$) on the demographics available in the registry extract. Because the random-sample frame is a register-based random draw from the Swedish population of adults in single-adult households with a digital-mailbox connection (Section~S1), the deviations in Table~\ref{tab:benchmarking} approximate deviations of the analytical sample from that target population on these dimensions. The comparisons are descriptive only and are not used for identification.
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Analytical sample vs.\ random-sample frame ($N\approx 80{,}000$). The
+green oversample frame ($\approx$100{,}000) is excluded from frame benchmarks
+(see Section~S1).}
+\label{tab:benchmarking}
+\DIFdelbeginFL %DIFDELCMD < \begin{tabular}{lcccccccc}
+%DIFDELCMD < \toprule
+%DIFDELCMD <  & %%%
+\DIFdelFL{Female }%DIFDELCMD < & %%%
+%DIFDELCMD < \multicolumn{3}{c}{%
+{%DIFAUXCMD
+\DIFdelFL{Age (\%)}} %DIFAUXCMD
+%DIFDELCMD < & %%%
+\DIFdelFL{Major city }%DIFDELCMD < & %%%
+\DIFdelFL{Car-free }%DIFDELCMD < & %%%
+\DIFdelFL{Post-sec.\ $\geq$2y }%DIFDELCMD < & %%%
+\DIFdelFL{Income }%DIFDELCMD < \\
+%DIFDELCMD < \cmidrule%%%
+\DIFdelFL{(lr)}%DIFDELCMD < {%%%
+\DIFdelFL{3-5}%DIFDELCMD < }
+%DIFDELCMD <  & %%%
+\DIFdelFL{(\%) }%DIFDELCMD < & %%%
+\DIFdelFL{18--29 }%DIFDELCMD < & %%%
+\DIFdelFL{30--44 }%DIFDELCMD < & %%%
+\DIFdelFL{45--65 }%DIFDELCMD < & %%%
+\DIFdelFL{(\%) }%DIFDELCMD < & %%%
+\DIFdelFL{(\%) }%DIFDELCMD < & %%%
+\DIFdelFL{(\%) }%DIFDELCMD < & %%%
+\DIFdelFL{(SEK/mo) }%DIFDELCMD < \\
+%DIFDELCMD < \midrule
+%DIFDELCMD < %%%
+\DIFdelFL{Analytical sample   }%DIFDELCMD < & %%%
+\DIFdelFL{55.8 }%DIFDELCMD < & %%%
+\DIFdelFL{27.9 }%DIFDELCMD < & %%%
+\DIFdelFL{40.8 }%DIFDELCMD < & %%%
+\DIFdelFL{29.6 }%DIFDELCMD < & %%%
+\DIFdelFL{21.1 }%DIFDELCMD < & %%%
+\DIFdelFL{56.3 }%DIFDELCMD < & %%%
+\DIFdelFL{54.6 }%DIFDELCMD < & %%%
+\DIFdelFL{34}%DIFDELCMD < {%%%
+\DIFdelFL{,}%DIFDELCMD < }%%%
+\DIFdelFL{796 }%DIFDELCMD < \\
+%DIFDELCMD < %%%
+\DIFdelFL{Random-sample frame }%DIFDELCMD < & %%%
+\DIFdelFL{47.0 }%DIFDELCMD < & %%%
+\DIFdelFL{27.7 }%DIFDELCMD < & %%%
+\DIFdelFL{34.7 }%DIFDELCMD < & %%%
+\DIFdelFL{37.6 }%DIFDELCMD < & %%%
+\DIFdelFL{16.2 }%DIFDELCMD < & %%%
+\DIFdelFL{53.7 }%DIFDELCMD < & %%%
+\DIFdelFL{n/a  }%DIFDELCMD < & %%%
+\DIFdelFL{n/a }%DIFDELCMD < \\
+%DIFDELCMD < \bottomrule
+%DIFDELCMD < \end{tabular}
+%DIFDELCMD < %%%
+\DIFdelendFL \DIFaddbeginFL \resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+ & Female & \multicolumn{3}{c}{Age (\%)} & Major city & Car-free & Post-sec.\ $\geq$2y & Income \\
+\cmidrule(lr){3-5}
+ & (\%) & 18--29 & 30--44 & 45--65 & (\%) & (\%) & (\%) & (SEK/mo) \\
+\midrule
+Analytical sample   & 55.8 & 27.9 & 40.8 & 29.6 & 21.1 & 56.3 & 54.6 & 34{,}796 \\
+Random-sample frame & 47.0 & 27.7 & 34.7 & 37.6 & 16.2 & 53.7 & n/a  & n/a \\
+\bottomrule
+\end{tabular}
+}
+\DIFaddendFL
+
+\smallskip
+{\footnotesize\raggedright
+\textit{Notes:} Frame benchmarks are computed from the random-sample frame
+cross-classification reported in Table~\ref{tab:ipw_cells}. The frame is
+restricted to ages 18--65 in the available cross-classification (respondents aged 65+, 1.7\% of the analytical sample, are therefore not benchmarked); the invited frame itself covered adults of all ages meeting the frame criteria (single-adult household with children up to age 14 permitted, digital-mailbox connection). The car-free frame value is the complement of the registry $\geq$1-car ownership rate (46.3\%). Education and income are not in the frame extract. Single-adult household share is 100\% by construction.\par}
+\end{table}
+
+Table~\ref{tab:national_comparison} complements the frame benchmark by situating the analytical sample against official registry statistics for the national population of single-adult households---the population the sample is designed to represent---and for all Swedish adults \citep{scb_statdb_2024}. The sample closely matches national single-adult households on sex composition and big-city residence. It is more apartment-based and has higher disposable income than the national single-adult population, differences that largely reflect the age structure: although the invited frame covered adults of all ages, older adults are strongly under-represented among participants (65+ share 1.7\%)---a pattern to which the digital-mailbox frame criterion and the app and bank-linkage requirements all plausibly contribute---whereas the national single-adult population has a mean age of 54.4 years and includes a large share of retirees, who more often live in houses and have lower disposable incomes. The comparison also illustrates that single-adult households differ systematically from the overall adult population (more female, more urban, more apartment-based), which motivates the main text's caution against directly comparing sample-mean footprints with population-wide averages.
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Analytical sample vs.\ national single-adult households and all adults (SCB registry statistics, 2024).}
+\label{tab:national_comparison}
+\begin{tabular}{lccc}
+\toprule
+ & Analytical sample & Single-adult households & All adults \\
+\midrule
+Female (\%)                        & 55.8 & 53.4 & 50.0 \\
+Big-city residence (\%)            & 21.1 & 20.9 & 18.9 \\
+Apartment (\% of apartment+house)  & 88   & 72.9 & 46.9 \\
+Median disposable income (kSEK/yr) & $\sim$402 & 280.5 & --- \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize\raggedright
+\textit{Notes:} National columns from Statistics Sweden registry tables for 2024 (single-adult households ages 18+ with and without children ages 0--24; all adults ages 18+). The sampling frame permitted children up to age 14 in the household, a slightly narrower definition than the SCB single-adult category (children up to age 24). Big-city residence uses SCB's metropolitan-municipality classification for the national columns and the analytical sample's major-city indicator; definitions are closely but not exactly aligned. Apartment shares are expressed relative to households in apartments or single-family houses (SCB reports a residual ``other dwelling'' category). Sample income is the median monthly disposable income (33{,}515~SEK) annualised; the national figure is the median annual disposable income for single-adult households. National adult median income is omitted because SCB reports it at household rather than person level. The national single-adult population has a mean age of 54.4 years; the analytical sample is considerably younger (65+ share 1.7\%), reflecting lower participation among older adults rather than any frame restriction.\par}
+\end{table}
+
+% =========================================================
+% S3
+% =========================================================
+\section*{S3. Carbon footprint estimation and domain mapping}
+
+Carbon footprints are calculated using a hybrid approach integrating transaction-level expenditures, category-specific emissions intensities, and targeted profile and registry refinements, following \citet{andersson2020novel}. Expenditures are mapped to footprint categories, harmonised monthly using consumer price index by category, and aggregated to daily and annual totals.
+
+At the transaction level, \DIFdelbegin \DIFdel{emissions are obtained by multiplying expenditure }\DIFdelend \DIFaddbegin \DIFadd{expenditure is mapped to merchant/category classes and multiplied }\DIFaddend by category-specific intensity factors (kg CO$_2$e/SEK). \DIFaddbegin \DIFadd{The transaction record does not identify the individual products in a supermarket basket, so it cannot directly show whether a particular purchase was meat. }\DIFaddend For selected domains where expenditure is \DIFdelbegin \DIFdel{an especially }\DIFdelend \DIFaddbegin \DIFadd{a }\DIFaddend noisy proxy for physical quantities, registry and profile information \DIFdelbegin \DIFdel{is used to refine }\DIFdelend \DIFaddbegin \DIFadd{refines }\DIFaddend the mapping. In particular, transport and housing components are refined where \DIFdelbegin \DIFdel{relevant information is }\DIFdelend available, and food-related estimates are calibrated using \DIFaddbegin \DIFadd{self-reported }\DIFaddend diet information from the app's profile survey.
+
+\paragraph{Food emission calibration.}
+Grocery expenditure alone is a poor proxy for food emissions, because emission intensity per krona varies substantially with diet. Following \citet{andersson2020novel}, grocery emissions are therefore calibrated with self-reported dietary information from the profile survey rather than taken from a single average grocery intensity. Each household is assigned to one of three reference diets---an average Swedish (omnivore) diet, a vegetarian diet, or a vegan diet---whose carbon footprints derive from the life-cycle assessments compiled by \citet{bryngelsson2016}. Within each diet, consumption of the highest-footprint items is adjusted using diet-specific frequency questions (for omnivores, the amount and type of meat; for vegetarians, cheese and dairy consumption). The resulting personalised emission intensity (kg~CO$_2$e per SEK of groceries) is applied to observed grocery spending, with corrections where total grocery expenditure indicates that a household does not pay for its own groceries or purchases for additional members. Because both the meat-free group definition and this intensity calibration draw on the same self-reported diet items, the meat-free \emph{direct} estimate is conditional on the calibration and is not an independent transaction-based measurement (as noted in the main text); the mobility contrasts, whose focal quantities are observed directly in transaction and registry data, do not share this dependence.
+
+\paragraph{Coverage of cash spending.}
+Cash withdrawals are observed as transactions and carried as a separate footprint category, assigned an average consumption intensity; cash-funded purchases are therefore included in the total \DIFdelbegin \DIFdel{budget and footprint , although they }\DIFdelend \DIFaddbegin \DIFadd{footprint but }\DIFaddend cannot be attributed to specific \DIFdelbegin \DIFdel{consumption domains. Reflecting Sweden's largely cashless payment environment, the }\DIFdelend \DIFaddbegin \DIFadd{domains. The }\DIFaddend cash category is negligible in this sample \DIFdelbegin \DIFdel{: its model-implied contribution is on the order of 0.1\% of the mean carbon footprint }\DIFdelend (approximately 7~kg~CO$_2$e per \DIFdelbegin \DIFdel{person-year against a sample }\DIFdelend \DIFaddbegin \DIFadd{participant-year against a }\DIFaddend mean of roughly 5,370~kg). \DIFdelbegin \DIFdel{Transaction records thus cover close to the full consumption budget, with unattributed spending bounded by the }\DIFdelend \DIFaddbegin \DIFadd{The }\DIFaddend 10\% \DIFdelbegin \DIFdel{uncategorised-share threshold described }\DIFdelend \DIFaddbegin \DIFadd{threshold }\DIFaddend in Section~S2.1 \DIFdelbegin \DIFdel{.
+}\DIFdelend \DIFaddbegin \DIFadd{is calculated by spending value within the observed transaction records. It bounds unclassified value in connected records; it does not establish that every account or payment instrument is linked or that the records contain 90\% of all household transactions. The analyses therefore describe linked-account expenditure and its associated footprint, not independently verified total household expenditure.
+}\DIFaddend
+
+\DIFaddbegin \DIFadd{The threshold and uncorrected-category analyses in Sections~S6.2 and S14 assess sensitivity to the observed categorisation rules; they are not an independent transaction-by-transaction validation against receipts or a gold-standard merchant/product record. No such external validation is available for this dataset.
+}
+
+\DIFaddend \paragraph{Aviation emission intensity override.}
+The default input--output-based emission intensity for aviation is replaced with a bottom-up estimate that accounts for non-CO$_2$ climate effects (contrails, contrail-induced cirrus, NO$_x$-driven ozone formation, and water vapour). Aviation combustion emits approximately 0.08~kg~CO$_2$ per passenger-kilometre (pkm), consistent with the European fleet average of 83~g~CO$_2$/pkm reported for 2023 \citep{easa2025}. To convert expenditure to physical units, we use an average ticket yield of 0.82~SEK/pkm. This value is the RPK-share-weighted mean passenger revenue yield (ticket and ancillary revenue per revenue passenger-kilometre) calculated from the FY2024 annual reports of six major carriers serving the European market---Ryanair, Lufthansa Group, easyJet, Wizz Air, SAS, and Norwegian---weighted by each carrier's share of their combined revenue passenger-kilometres, with foreign-currency revenues converted at Riksbanken 2024 annual-average exchange rates. The corresponding value computed from FY2023 reports is 0.81~SEK/pkm, indicating that the estimate is stable over the study period. Non-CO$_2$ effects are incorporated via a multiplicative uplift factor of 1.5 applied to combustion CO$_2$, following the central estimate of \citet{lee2021contribution}. An additional 20\% of combustion CO$_2$ is added to account for upstream (well-to-tank) emissions from crude extraction, refining, and fuel transport, consistent with the conventional Jet~A life-cycle inventory of \citet{stratton2010lifecycle}. The resulting intensity is:
+\[
+  \frac{0.08 \times 1.5 + 0.08 \times 0.20}{0.82} \approx 0.166 \;\text{kg CO}_2\text{e/SEK}
+\]
+This override is applied to all aviation transactions before aggregation. The resulting intensity is approximately 42\% higher than the default environmentally-extended input--output (EE-IOA) value, which is itself a full life-cycle estimate but does not capture the non-CO$_2$ forcing components specific to high-altitude jet emissions. The adjustment therefore primarily affects the direct component of the flight-free contrast.
+
+For each focal lifestyle contrast, emissions are decomposed into:
+\begin{itemize}
+  \item \textbf{Direct emissions}: emissions in the focal domain.
+  \item \textbf{Indirect emissions}: total minus direct emissions.
+\end{itemize}
+
+Direct-domain mapping follows the main analysis design:
+\begin{itemize}
+  \item \textbf{Car-free}: the short-distance transport domain, comprising fuel, car maintenance, car rental, vehicle purchases, public transport, bus, taxi, e-scooter, and other local transport. This domain is defined broadly to include mode substitution within the transport system: if a car-free household uses public transit or car rental instead of driving their own car, that substitution is captured within the direct component rather than appearing as apparent indirect rebound. This ensures that the indirect component reflects genuine cross-domain differences rather than within-transport mode shifts.
+  \item \textbf{Flight-free}: the aviation domain (a single transaction category). This is a deliberately narrow definition. Any substitution toward long-distance train travel cannot be clearly separated from local public transit in transaction data and is therefore assigned to the indirect component. This makes the indirect estimate for flight-free households conservative: train-for-plane substitution would increase indirect emissions, working against a finding of cross-domain coherence.
+  \item \textbf{Meat-free}: the grocery domain only. Restaurant emissions are estimated as the service component only (not the food itself), to avoid double-counting with grocery-based food emissions. Alcohol is sold exclusively through the state monopoly (Systembolaget) and is a separate transaction category. Bar, café, and tobacco spending are similarly excluded from the direct domain. This narrow definition ensures that the direct component captures differences in food purchasing patterns attributable to diet, while other food-adjacent spending contributes to the indirect component.
+\end{itemize}
+
+% =========================================================
+% S4
+% =========================================================
+\section*{S4. Survey measures and identity construction}
+
+Environmental self-identity (ESI) is measured using three items adapted from \citet{VanDerWerff2013}: (i) ``Acting in an environmentally friendly way is an important part of who I am'', (ii) ``I am a person who acts in an environmentally friendly way'', and (iii) ``I perceive myself as an environmentally friendly person''. Responses are recorded on a 7-point Likert scale.
+
+For descriptive purposes, we summarise ESI using the mean of the three items on the original scale. For regression analyses, ESI is operationalised as a standardised score (mean 0, SD 1). Internal consistency is high in the analytical sample (Cronbach's $\alpha = 0.88$).
+
+Table~\ref{tab:esi_benchmark} compares the within-sample standardised ESI distribution to (i) an external Swedish reference sample using the same three-item instrument on a 5-point response scale \citep{eriksson2024integrating} and (ii) the green oversample (Section~S1). Z-scores are computed within each sample independently to maintain comparability across response scales. The analytical (random) sample has a slightly stronger right tail than the reference sample. Notably, the green oversample is \emph{not} more strongly self-identified as environmental than the random sample on this measure---if anything, it has marginally less mass at $z\geq 1$ (15.2\% vs 17.2\%). Voting Green is therefore not equivalent to scoring high on the ESI scale, and the green oversample is best treated as an independent verification sample rather than as a high-ESI subgroup (Section~S13).
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Standardised ESI distribution: analytical sample vs external reference.}
+\label{tab:esi_benchmark}
+\begin{tabular}{lcccc}
+\toprule
+ & \textbf{$z<-1$} & \textbf{$-1 \le z < 0$} & \textbf{$0 \le z < 1$} & \textbf{$z \ge 1$} \\
+\midrule
+Analytical sample & 15.7\% & 31.5\% & 35.7\% & 17.2\% \\
+Eriksson \& Linde reference sample & 23.1\% & 36.6\% & 32.4\% & 7.9\% \\
+Green sample (non-random) & 16.1\% & 34.2\% & 34.5\% & 15.2\% \\
+\bottomrule
+\end{tabular}
+\vspace{2mm}
+\begin{flushleft}
+\footnotesize
+\textit{Notes:} Z-scores are computed within each sample independently. The reference sample uses a 5-point response scale; the analytical and green-oversample samples use a 7-point response scale. Green-oversample shares are exported by the analysis script to \texttt{table5\_esi\_distribution\_with\_green.csv}.
+\end{flushleft}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{../results/esi_distribution.png}
+\caption{Distribution of environmental self-identity (ESI) in the analytical sample.}
+\label{fig:esi_dist}
+\end{figure}
+
+% =========================================================
+% S5
+% =========================================================
+\section*{S5. Variable construction}
+
+Outcomes are 12-month total, direct, and indirect emissions. Lifestyle indicators are:
+\begin{itemize}
+  \item \texttt{no\_car}: profile survey reports zero owned cars.
+  \item \texttt{no\_flying}: zero aviation spending in the observation window.
+  \item \texttt{no\_meat}: profile survey indicates vegetarian, pescetarian/vegfish, or vegan diet.
+\end{itemize}
+
+Control variables follow the main text: sex, age group, education, disposable income, children, housing type, major-city indicator, and log population density.
+
+% =========================================================
+% S6
+% =========================================================
+\section*{S6. Model specification and robustness checks}
+
+\subsection*{S6.1 Model specifications}
+Two OLS specifications are used throughout, mirroring the main text (Methods). The \emph{headline additive model} regresses household $i$'s annualised emissions $E_i$ on the lifestyle indicator $B_i \in \{0,1\}$ (car-free, flight-free, meat-free), standardized environmental self-identity, and controls:
+\[
+E_i = \beta_0 + \beta_1 B_i + \beta_2 \mathit{ESI}_i + \mathbf{X}_i\boldsymbol{\gamma} + \varepsilon_i .
+\]
+All headline lifestyle effects and the re-spending benchmark are based on this model. The \emph{interaction model} adds the ESI moderation term:
+\[
+E_i = \beta_0 + \beta_1 B_i + \beta_2 \mathit{ESI}_i + \beta_3 (B_i \times \mathit{ESI}_i) + \mathbf{X}_i\boldsymbol{\gamma} + \varepsilon_i .
+\]
+$\beta_1$ is the lifestyle main effect at mean ESI; $\beta_2$ is the ESI main effect among non-adopters; $\beta_3$ tests whether the lifestyle effect varies with ESI. All ESI-conditioned quantities are based on this model. $\mathbf{X}_i$ collects the controls listed in Section~S5. All standard errors are heteroskedasticity-robust of the HC3 form.
+
+The lifestyle indicators retain adequate within-sample variation for estimating both main and interaction terms.
+
+\subsection*{S6.2 Sensitivity to uncategorised-share threshold}
+
+The baseline analysis requires that uncategorized spending make up at most 10\% of total spending over the 12-month observation window. For each participant, we compute the rolling 12-month uncategorized share and select the \emph{most recent} 12-month window in which the share is at or below the 10\% threshold for the entire window. Each participant is therefore aligned to their latest high-quality 12-month period rather than to a fixed calendar window. Figure~\ref{fig:threshold_sensitivity} reports total and indirect lifestyle coefficients at thresholds of 5\%, 10\% (baseline), 15\%, and 20\%. Total effects are directionally stable across thresholds.
+
+Sample size does not increase strictly as the threshold is loosened (e.g. the 15\% sample is marginally smaller than the 10\% sample). Changing the threshold can change which 12-month window is selected for a given participant, which in turn affects whether that participant has complete data on every control variable; participants missing any control are dropped, so a looser threshold does not always yield more usable observations.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/si_threshold_sensitivity.png}
+\caption{Lifestyle coefficients (kg CO$_2$e/year) by uncategorized-share threshold. Dots show point estimates; error bars show 95\% confidence intervals. Green = $p<0.05$; grey = not significant.}
+\label{fig:threshold_sensitivity}
+\end{figure}
+
+\subsection*{S6.3 Alternative diet-group definitions}
+Because ``meat-free'' pools several distinct diets, we test the sensitivity of the main result to how the group is defined, including a vegan-only subgroup. The vegan-only subgroup ($n=21$) of the larger meat-free group shows particularly large and statistically significant differences in both direct and indirect emissions (Fig.~\ref{fig:diet_definitions}). This is consistent with prior Swedish evidence \citep{AnderssonNassen2023}, though the small sample and the narrow, single-item diet measure mean both should be read as directional rather than precise.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/si_forest_diet.png}
+\caption{Diet-definition robustness: main lifestyle coefficients (kg CO$_2$e/year) across five diet-group definitions. Points show estimates; horizontal bars show 95\% confidence intervals. Green = $p<0.05$; grey = not significant.}
+\label{fig:diet_definitions}
+\end{figure}
+
+\subsection*{S6.4 Temporal-window robustness}
+Low indirect emissions during the observation window may reflect deferred, rather than foregone, consumption. We address this by re-estimating the main models using all available post-COVID months per participant (mean = 21, range 12--39) annualised, rather than the baseline 12-month window. If savings are merely deferred, indirect effects should weaken toward zero under the longer window. Table~\ref{tab:temporal_extended} compares the baseline 12-month and extended-window indirect lifestyle coefficients.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Temporal robustness: indirect lifestyle coefficients (kg CO$_2$e/year) under baseline vs.\ extended observation windows.}
+\label{tab:temporal_extended}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{12-month baseline} & \textbf{Extended window} & \textbf{\% change} \\
+ & ($N=1{,}297$) & ($N=1{,}297$; mean 21\,m) & \\
+\midrule
+Car-free (indirect)     & $-$258 & $-$253 & $-$2 \\
+Flight-free (indirect)  & $-$218 & $-$275 & $+$26 \\
+Meat-free (indirect)   & $-$10  & $+$99  & sign flip \\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+\begin{flushleft}
+\footnotesize
+\textit{Notes:} Extended-window estimates use all available post-COVID months per person, annualised, holding lifestyle indicators at their baseline (12-month) definitions. Baseline values from Figure~\ref{fig:key_reg_co2e}. Percentage change is in absolute magnitude; positive = effect strengthens, negative = effect attenuates. None of the estimates in the two windows shown are individually significant at $p < 0.05$; for the redefined flight-free definition (group membership also measured over the extended window) see the text below.
+\end{flushleft}
+\end{table}
+
+For car-free households, the indirect coefficient is essentially unchanged ($-$2\%). The meat-free indirect estimate, which was near zero and not significant at baseline ($-$10\,kg, $p = 0.97$), changes sign in the extended window, indicating that the 12-month point estimate was largely noise. Neither pattern is consistent with deferred consumption, which would predict systematic attenuation toward zero from a clearly negative baseline.
+
+For flight-free households, the indirect estimate strengthens ($+$26\%). This most likely reflects a composition effect since the set of households that qualify as flight-free shrinks under the longer window. The households omitted---occasional rather than committed non-flyers---were counted as flight-free in the baseline analysis. Restricting attention to households that remain flight-free over the longer horizon (zero aviation spending across the full window, mean 21 months) strengthens the indirect coefficient to $-$463\,kg CO$_2$e/year ($p = 0.027$), i.e.\ it becomes individually significant under the stricter, internally consistent definition in which both group membership and emissions are measured over the same extended window. This is consistent with our main interpretation---genuine cross-domain restraint among committed non-flyers---rather than with deferred consumption. We regard this stricter definition as a better operationalisation of committed non-flying, but retain the pre-specified 12-month definition for the primary analysis so that the three lifestyle contrasts share a common observation window; the stronger extended-window estimate is therefore reported as a confirmatory check rather than as the headline result.
+
+% =========================================================
+% S7
+% =========================================================
+\section*{S7. Key regression coefficients}
+
+\DIFaddbegin \DIFadd{Tables~\ref{tab:additive_co2e} and~\ref{tab:additive_kr} report the lifestyle coefficients from the headline additive specification (Equation~1 in the main text). Coefficients are adjusted cross-sectional mean differences; standard errors are HC3-robust. Complete exports for all model terms, including controls, intercepts, test statistics, exact $p$-values, $R^2$, adjusted $R^2$, and model $N$, are supplied as the standalone files }\texttt{\DIFadd{../results/additive regressions co2e.csv}} \DIFadd{and }\texttt{\DIFadd{../results/additive regressions kr.csv}}\DIFadd{. The complete-case $N$ is 1}{\DIFadd{,}}\DIFadd{296; one of the 1}{\DIFadd{,}}\DIFadd{297 analytical-sample participants is omitted from these models because of missing covariate data. }\DIFaddend Figure~\ref{fig:key_reg_co2e} and Table~\ref{tab:key_reg_kr} summarize the \DIFdelbegin \DIFdel{core interaction-model coefficients that map directly to the main text narrative}\DIFdelend \DIFaddbegin \DIFadd{separate interaction models used for ESI analyses}\DIFaddend .
+
+\DIFaddbegin \begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{\DIFaddFL{Headline additive-model lifestyle coefficients for emissions (kg CO$_2$e/year), from the complete-case sample ($N=1{,}296$). 95\% confidence intervals are calculated as estimate $\pm1.96$ HC3 standard errors.}}
+\label{tab:additive_co2e}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{\DIFaddFL{Lifestyle}} & \textbf{\DIFaddFL{Outcome}} & \textbf{\DIFaddFL{Estimate}} & \textbf{\DIFaddFL{HC3 SE}} & \textbf{\DIFaddFL{95\% CI}} & \textbf{\DIFaddFL{$p$}} & \textbf{\DIFaddFL{$R^2$}} \\
+\midrule
+\DIFaddFL{Car-free }& \DIFaddFL{Total }& \DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{510 }& \DIFaddFL{333 }& [\DIFaddFL{$-$2}{\DIFaddFL{,}}\DIFaddFL{163, $-$858}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.173 }\\
+\DIFaddFL{Car-free }& \DIFaddFL{Focal }& \DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{256 }& \DIFaddFL{74 }& [\DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{401, $-$1}{\DIFaddFL{,}}\DIFaddFL{111}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.343 }\\
+\DIFaddFL{Car-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$255 }& \DIFaddFL{293 }& [\DIFaddFL{$-$829, $+$320}] & \DIFaddFL{0.385 }& \DIFaddFL{0.119 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Total }& \DIFaddFL{$-$2}{\DIFaddFL{,}}\DIFaddFL{057 }& \DIFaddFL{339 }& [\DIFaddFL{$-$2}{\DIFaddFL{,}}\DIFaddFL{720, $-$1}{\DIFaddFL{,}}\DIFaddFL{393}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.196 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Focal }& \DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{845 }& \DIFaddFL{241 }& [\DIFaddFL{$-$2}{\DIFaddFL{,}}\DIFaddFL{318, $-$1}{\DIFaddFL{,}}\DIFaddFL{372}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.113 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$212 }& \DIFaddFL{214 }& [\DIFaddFL{$-$631, $+$208}] & \DIFaddFL{0.323 }& \DIFaddFL{0.221 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Total }& \DIFaddFL{$-$475 }& \DIFaddFL{275 }& [\DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{013, $+$64}] & \DIFaddFL{0.084 }& \DIFaddFL{0.151 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Focal }& \DIFaddFL{$-$469 }& \DIFaddFL{34 }& [\DIFaddFL{$-$537, $-$402}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.135 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$5 }& \DIFaddFL{267 }& [\DIFaddFL{$-$530, $+$519}] & \DIFaddFL{0.984 }& \DIFaddFL{0.141 }\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{\DIFaddFL{Headline additive-model lifestyle coefficients for spending (SEK/year), from the complete-case sample ($N=1{,}296$). 95\% confidence intervals are calculated as estimate $\pm1.96$ HC3 standard errors.}}
+\label{tab:additive_kr}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{\DIFaddFL{Lifestyle}} & \textbf{\DIFaddFL{Outcome}} & \textbf{\DIFaddFL{Estimate}} & \textbf{\DIFaddFL{HC3 SE}} & \textbf{\DIFaddFL{95\% CI}} & \textbf{\DIFaddFL{$p$}} & \textbf{\DIFaddFL{$R^2$}} \\
+\midrule
+\DIFaddFL{Car-free }& \DIFaddFL{Total }& \DIFaddFL{$-$41}{\DIFaddFL{,}}\DIFaddFL{087 }& \DIFaddFL{23}{\DIFaddFL{,}}\DIFaddFL{153 }& [\DIFaddFL{$-$86}{\DIFaddFL{,}}\DIFaddFL{466, $+$4}{\DIFaddFL{,}}\DIFaddFL{293}] & \DIFaddFL{0.076 }& \DIFaddFL{0.209 }\\
+\DIFaddFL{Car-free }& \DIFaddFL{Focal }& \DIFaddFL{$-$18}{\DIFaddFL{,}}\DIFaddFL{579 }& \DIFaddFL{1}{\DIFaddFL{,}}\DIFaddFL{796 }& [\DIFaddFL{$-$22}{\DIFaddFL{,}}\DIFaddFL{099, $-$15}{\DIFaddFL{,}}\DIFaddFL{059}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.191 }\\
+\DIFaddFL{Car-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$22}{\DIFaddFL{,}}\DIFaddFL{508 }& \DIFaddFL{22}{\DIFaddFL{,}}\DIFaddFL{324 }& [\DIFaddFL{$-$66}{\DIFaddFL{,}}\DIFaddFL{263, $+$21}{\DIFaddFL{,}}\DIFaddFL{248}] & \DIFaddFL{0.314 }& \DIFaddFL{0.197 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Total }& \DIFaddFL{$-$39}{\DIFaddFL{,}}\DIFaddFL{648 }& \DIFaddFL{18}{\DIFaddFL{,}}\DIFaddFL{181 }& [\DIFaddFL{$-$75}{\DIFaddFL{,}}\DIFaddFL{283, $-$4}{\DIFaddFL{,}}\DIFaddFL{013}] & \DIFaddFL{0.029 }& \DIFaddFL{0.209 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Focal }& \DIFaddFL{$-$11}{\DIFaddFL{,}}\DIFaddFL{124 }& \DIFaddFL{1}{\DIFaddFL{,}}\DIFaddFL{454 }& [\DIFaddFL{$-$13}{\DIFaddFL{,}}\DIFaddFL{974, $-$8}{\DIFaddFL{,}}\DIFaddFL{274}] & \DIFaddFL{$<0.001$ }& \DIFaddFL{0.113 }\\
+\DIFaddFL{Flight-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$28}{\DIFaddFL{,}}\DIFaddFL{524 }& \DIFaddFL{18}{\DIFaddFL{,}}\DIFaddFL{031 }& [\DIFaddFL{$-$63}{\DIFaddFL{,}}\DIFaddFL{864, $+$6}{\DIFaddFL{,}}\DIFaddFL{817}] & \DIFaddFL{0.114 }& \DIFaddFL{0.203 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Total }& \DIFaddFL{$-$605 }& \DIFaddFL{14}{\DIFaddFL{,}}\DIFaddFL{143 }& [\DIFaddFL{$-$28}{\DIFaddFL{,}}\DIFaddFL{325, $+$27}{\DIFaddFL{,}}\DIFaddFL{114}] & \DIFaddFL{0.966 }& \DIFaddFL{0.202 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Focal }& \DIFaddFL{$+$518 }& \DIFaddFL{1}{\DIFaddFL{,}}\DIFaddFL{575 }& [\DIFaddFL{$-$2}{\DIFaddFL{,}}\DIFaddFL{569, $+$3}{\DIFaddFL{,}}\DIFaddFL{605}] & \DIFaddFL{0.742 }& \DIFaddFL{0.094 }\\
+\DIFaddFL{Meat-free }& \DIFaddFL{Non-focal }& \DIFaddFL{$-$1}{\DIFaddFL{,}}\DIFaddFL{123 }& \DIFaddFL{13}{\DIFaddFL{,}}\DIFaddFL{562 }& [\DIFaddFL{$-$27}{\DIFaddFL{,}}\DIFaddFL{706, $+$25}{\DIFaddFL{,}}\DIFaddFL{459}] & \DIFaddFL{0.934 }& \DIFaddFL{0.198 }\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\DIFaddend \begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/si_forest_main.png}
+\caption{Key interaction-model coefficients for emissions (kg CO$_2$e/year). Points show estimates; horizontal bars show 95\% confidence intervals. Circles = lifestyle main effects; triangles = ESI$\times$lifestyle interactions. Green = $p<0.05$; grey = not significant.}
+\label{fig:key_reg_co2e}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Key interaction-model coefficients for spending (SEK/year). $N=1{,}297$ is the analytical sample, retained after excluding 14 of the 1{,}311 households meeting the data-quality criteria whose credit-card transfers exceed 30\% of consumption (so that their downstream spending cannot be attributed to consumption domains; Section~S2.1); the same sample is used for the corresponding emission models. Coefficients are from the interaction specification (Section~S6.1) and are therefore evaluated at mean ESI; the direct-saving inputs to the re-spending benchmark (Table~\ref{tab:benchmark_rebound}) come instead from the headline additive specification and differ accordingly.}
+\label{tab:key_reg_kr}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Outcome} & \textbf{Main effect} & \textbf{ESI$\times$lifestyle} & \textbf{N} \\
+\midrule
+Car-free & Total & $-$41{,}536 ($p=0.073$) & $-$11{,}713 ($p=0.228$) & 1297 \\
+Car-free & Direct & $-$18{,}455 ($p<0.001$) & $+$3{,}234 ($p=0.028$) & 1297 \\
+Car-free & Indirect & $-$23{,}081 ($p=0.302$) & $-$14{,}947 ($p=0.105$) & 1297 \\
+Flight-free & Total & $-$40{,}168 ($p=0.028$) & $-$10{,}184 ($p=0.373$) & 1297 \\
+Flight-free & Direct & $-$11{,}127 ($p<0.001$) & $-$61 ($p=0.966$) & 1297 \\
+Flight-free & Indirect & $-$29{,}041 ($p=0.108$) & $-$10{,}123 ($p=0.369$) & 1297 \\
+Meat-free & Total & $+$262 ($p=0.986$) & $-$1{,}761 ($p=0.914$) & 1297 \\
+Meat-free & Direct & $+$1{,}272 ($p=0.493$) & $-$1{,}530 ($p=0.402$) & 1297 \\
+Meat-free & Indirect & $-$1{,}010 ($p=0.944$) & $-$230 ($p=0.988$) & 1297 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Full model exports are provided in \texttt{../results/interaction regressions co2e.csv} and \texttt{../results/interaction regressions kr.csv}.
+
+Figure~\ref{fig:interaction_gradient} shows the same ESI moderation as continuous predicted emission levels across the full ESI range ($-2$ to $+2$~SD), decomposed into total, direct, and indirect components.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{../results/interaction_plot.png}
+\caption{\textbf{Predicted emissions across the environmental self-identity gradient.}
+Each panel shows predicted CO$_2$e emissions (tCO$_2$e/year) for lifestyle adopters (colored) and the comparison group (grey), with control variables held at sample means. Rows decompose into total, direct (focal-domain), and indirect (all other domains) emissions. Shaded bands show 95\% confidence intervals based on HC3 heteroskedasticity-robust standard errors.}
+\label{fig:interaction_gradient}
+\end{figure}
+
+% =========================================================
+% S8
+% =========================================================
+\section*{S8. Distributional analysis of indirect effects}
+
+To assess whether the mean indirect differences reported in the main text are driven by outliers or reflect a genuine distributional shift, we residualised indirect emissions on the full set of covariates and compared the distributions of residuals between adopters (``A'') and non-adopters (``NA'') using Kolmogorov--Smirnov (KS) tests, reported in Table~\ref{tab:ks} for all three lifestyle contrasts. A positive residual indicates that a household emits more in non-focal domains than predicted by its observable characteristics; for adopters, this would be consistent with a rebound pattern. The corresponding violin plot is shown in Fig.~2 of the main manuscript and is not duplicated here. Table~\ref{tab:share_positive} complements the KS tests with the share of households in each group whose indirect residuals are positive.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Kolmogorov--Smirnov tests and residual summaries for indirect emissions.}
+\label{tab:ks}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{$D$} & \textbf{$p$} & \textbf{Mean A} & \textbf{Mean NA} & \textbf{Median A} & \textbf{Median NA} \\
+\midrule
+Car-free & 0.0823 & 0.027 & $-$96.4 & 124.2 & $-$567.1 & $-$337.5 \\
+Flight-free & 0.1040 & 0.007 & $-$72.0 & 185.2 & $-$423.2 & $-$53.9 \\
+Meat-free & 0.1072 & 0.060 & $-$202.1 & 31.9 & $-$938.2 & $-$502.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Share of positive residualized indirect emissions.}
+\label{tab:share_positive}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Lifestyle} & \textbf{Adopters (\%)} & \textbf{Non-adopters (\%)} & \textbf{Difference (pp)} \\
+\midrule
+Car-free & 37.1 & 43.0 & $-$5.9 \\
+Flight-free & 42.5 & 48.2 & $-$5.7 \\
+Meat-free & 32.8 & 40.0 & $-$7.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results in Table~\ref{tab:ks} \DIFdelbegin \DIFdel{reject distributional equality for both mobility lifestyles: }\DIFdelend \DIFaddbegin \DIFadd{indicate distributional differences for }\DIFaddend car-free ($D = 0.082$, $p = 0.027$) and flight-free ($D = 0.104$, $p = 0.007$) \DIFdelbegin \DIFdel{adopters show a shift of the full residual distribution toward lower indirect emissions, not merely a lower mean}\DIFdelend \DIFaddbegin \DIFadd{participants: their residual non-focal emission distributions are shifted toward lower values relative to non-adopters}\DIFaddend . Adopter residual means are negative in all three contrasts while non-adopter means are positive, and adopter medians lie roughly 230--440~kg~CO$_2$e below the corresponding non-adopter medians. For meat-free \DIFdelbegin \DIFdel{households}\DIFdelend \DIFaddbegin \DIFadd{participants}\DIFaddend , the KS statistic is \DIFdelbegin \DIFdel{the largest of the three (}\DIFdelend $D = 0.107$ \DIFdelbegin \DIFdel{) but falls just short of conventional significance }\DIFdelend \DIFaddbegin \DIFadd{but the test does not meet the conventional 0.05 threshold }\DIFaddend ($p = 0.060$)\DIFdelbegin \DIFdel{, consistent with the smaller group size ($n = 177$) limiting power rather than with a weaker shift}\DIFdelend \DIFaddbegin \DIFadd{; with $n=177$, the data do not distinguish a smaller distributional difference from limited precision}\DIFaddend . Table~\ref{tab:share_positive} shows \DIFdelbegin \DIFdel{the same pattern from a different angle: in every contrast, }\DIFdelend \DIFaddbegin \DIFadd{that }\DIFaddend adopters are 5.7--7.2 percentage points less likely than non-adopters to \DIFdelbegin \DIFdel{emit more indirectly than their observable characteristics predict. Together, the two tables indicate that the negative indirect estimates reflect broad-based restraint across the distribution rather than the influence of a few low-spending outliers}\DIFdelend \DIFaddbegin \DIFadd{have positive residual non-focal emissions, but no confidence interval is reported for these descriptive shares. These are distributional associations, not causal evidence of spillover}\DIFaddend .
+
+% =========================================================
+% S9
+% =========================================================
+\section*{S9. Proportional re-spending benchmark}
+
+This benchmark compares observed indirect effects with a neutral proportional re-spending counterfactual based on non-adopter carbon intensity.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Proportional re-spending benchmark vs observed indirect effects. Direct savings and observed indirect effects are taken from the headline additive (main-effects) specification, consistent with the totals reported in the main text; they therefore differ from the interaction-model coefficients in Table~\ref{tab:key_reg_kr}, which include an ESI~$\times$~lifestyle term and are evaluated at mean ESI.}
+\label{tab:benchmark_rebound}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Direct saving} & \textbf{CO$_2$e intensity} & \textbf{Predicted} & \textbf{Observed} & \textbf{Gap} \\
+ & (SEK) & (kg/SEK) & (kg) & (kg) & (Obs$-$Pred) \\
+\midrule
+Car-free & 18{,}579 & 0.0138 & 256 & $-$255 & $-$510 \\
+Flight-free & 11{,}124 & 0.0136 & 151 & $-$212 & $-$362 \\
+Meat-free & $-$518 & 0.0148 & $-$8 & $-$5 & $+$2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{S9.1 Equivalence tests against the re-spending benchmark}
+
+A non-significant indirect coefficient indicates only that a zero effect cannot be rejected; it does not establish that rebound is absent. To address this directly, we apply two one-sided tests (TOST) of statistical equivalence. For each lifestyle we take the headline (additive) indirect-emissions estimate $\hat\beta$ and its HC3 standard error, and specify an equivalence margin $\Delta$ equal to the proportional re-spending benchmark for that lifestyle (Table~\ref{tab:benchmark_rebound}). Because $\Delta$ is the indirect-emissions increase a standard proportional re-spending model predicts, it is the policy-relevant rebound magnitude. The two one-sided tests evaluate $H_0^{-}:\beta \le -\Delta$ and $H_0^{+}:\beta \ge +\Delta$; rejecting both (i.e.\ the larger of the two $p$-values falls below $0.05$) implies the indirect effect lies within $\pm\Delta$ of zero and is thus statistically equivalent to no economically meaningful rebound. We additionally report the one-sided rebound-exclusion test $H_0:\beta \ge +\Delta$, which asks whether the data rule out a rebound as large as the benchmark, together with the 90\% confidence interval matched to the $\alpha=0.05$ one-sided tests. These quantities are produced by \texttt{81\_equivalence\_income\_tests.R} and exported to \texttt{equivalence\_tests.csv}.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Equivalence (TOST) tests of indirect emission effects against the proportional re-spending benchmark margin. Estimates are headline (additive) indirect-emission coefficients (kg CO$_2$e per person-year) with HC3 standard errors; the 90\% confidence interval is matched to the $\alpha=0.05$ one-sided tests. \textit{TOST $p$} is the equivalence $p$-value (the larger of the two one-sided tests); \textit{Rebound-excl.\ $p$} is the one-sided test of $H_0:\beta\ge+\Delta$.}
+\label{tab:equivalence}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Indirect} & \textbf{90\% CI} & \textbf{Margin $\Delta$} & \textbf{TOST $p$} & \textbf{Rebound-excl.\ $p$} \\
+ & (kg) & (kg) & (kg) & & \\
+\midrule
+Car-free    & $-$254.6 & [$-$737.1, $+$227.9] & 256 & 0.498 & 0.041 \\
+Flight-free & $-$211.6 & [$-$563.6, $+$140.4] & 151 & 0.612 & 0.045 \\
+Meat-free   & $-$5.3   & [$-$445.6, $+$434.9] & 8   & 0.496 & 0.480 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For car-free and flight-free households, the one-sided test rejects a rebound as large as the proportional re-spending benchmark ($p=0.041$ and $p=0.045$, respectively): the data are inconsistent with indirect emissions rising to the benchmark level implied by standard re-spending assumptions. The symmetric TOST is not significant because the indirect point estimates lie near the lower (reduction) margin rather than near zero---these effects are reductions, not nulls---so equivalence to a null within $\pm\Delta$ cannot be claimed. For meat-free households the benchmark margin is very small ($\pm$8~kg, reflecting negligible focal-domain savings), so neither test is informative.
+
+\paragraph{Propagating benchmark uncertainty.}
+The benchmark margin $\Delta = \Delta S_j \cdot \bar{\iota}_{-j}$ is itself estimated, combining a regression-adjusted focal-spending difference with a sample-derived non-focal emission intensity. To confirm that the exclusion does not depend on treating $\Delta$ as fixed, we recomputed the test with $\Delta$ and the observed indirect coefficient re-estimated jointly on 2{,}000 household bootstrap resamples, so that the sampling variability of $\Delta S_j$, $\bar{\iota}_{-j}$, and $\hat\beta$---and their covariance---is fully propagated into the distribution of the gap $\hat\beta - \Delta$ (\texttt{B3\_benchmark\_bootstrap.R}). The benchmark is estimated an order of magnitude more precisely than the indirect coefficient (bootstrap standard errors of approximately $24$ and $21$~kg for the car-free and flight-free benchmarks, against roughly $296$ and $213$~kg for the corresponding indirect estimates), so it contributes under $1\%$ of the gap variance. The propagated one-sided rebound-exclusion $p$-values are therefore essentially unchanged from the fixed-benchmark test ($p=0.043$ and $p=0.045$). The residual uncertainty is dominated by the indirect coefficient itself, whose confidence interval still admits small positive values; the exclusion of a benchmark-sized rebound is robust, but the data do not rule out modest positive indirect effects.
+
+% =========================================================
+% S10
+% =========================================================
+\section*{S10. Inverse-probability weighting robustness check}
+
+We report two complementary inverse-probability weighting (IPW) checks. IPW reweights the sample so that under-represented groups count for more and over-represented groups for less, approximating the estimate that would be obtained from a more balanced or representative sample. The first re-weights for selection on observed characteristics (observables) \emph{into} lifestyle groups (treatment IPW). The second re-weights for selection \emph{into the analytical sample} from the invited population frame (sampling IPW), addressing concerns that environmentally oriented or otherwise non-representative individuals may be over-represented among consenting participants.
+
+\paragraph{Treatment IPW.}
+Propensity scores are estimated via logistic regression of each lifestyle indicator on the full set of control variables. Figure~\ref{fig:robustness_comparison} compares IPW-weighted and green-sample (Section~S13) total-outcome coefficients alongside the unweighted baseline. The core findings are robust: large, significant lifestyle main effects for car-free and flight-free households, with magnitudes comparable to the unweighted estimates. The meat-free total effect remains negative and reaches significance under treatment IPW ($-$608~kg, $p = 0.037$), while remaining marginal in the unweighted models (Table~\ref{tab:sampling_ipw}). ESI~$\times$~lifestyle interactions on total emissions are non-significant in all cases, consistent with the unweighted interaction models.
+
+\paragraph{Sampling IPW.}
+To assess whether the lifestyle main effects are robust to differential participation across the invited frame, we construct cell-based sampling weights using the cross-classification of sex, age group (18--29, 30--44, 45--65), and major-city status. Cell-specific raw participation rates range from approximately 1\% to 3\% (Table~\ref{tab:ipw_cells}). Each respondent is assigned the inverse of their cell's participation probability and the weights are normalised to the analytical sample size. We then re-estimate the main interaction models with these weights.
+
+Across all three lifestyle main effects (total, direct, and indirect outcomes), the substantive conclusions are unchanged under sampling-weighted estimation (Table~\ref{tab:sampling_ipw}). The large car-free and flight-free total and direct effects change by less than 5\% and remain highly significant; the meat-free total effect remains negative and non-significant under both unweighted and weighted estimation. ESI main effects remain negative and similarly significant under both weighting schemes. The only sign change among the lifestyle main effects is the small meat-free indirect coefficient ($-$10 vs $+$42~kg), which is statistically indistinguishable from zero in both versions ($p\geq0.88$) and economically negligible; sign reversals likewise occur only for ESI~$\times$~lifestyle interaction terms that are far from significance in either model, and so do not change inference.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Sampling-IPW cell composition and participation rates. Frame totals correspond to the random-sample frame ($N=80{,}000$); the green oversample (Section~S1) is excluded from this construction.}
+\label{tab:ipw_cells}
+\begin{tabular}{llcrrr}
+\toprule
+\textbf{Age} & \textbf{Sex} & \textbf{Major city} & \textbf{$N$ frame} & \textbf{$N$ analyzed} & \textbf{Raw rate (\%)} \\
+\midrule
+18--29 & male   & no  & 10{,}026 & 154 & 1.54 \\
+18--29 & female & no  & 8{,}325 & 173 & 2.08 \\
+30--44 & male   & no  & 12{,}765 & 177 & 1.39 \\
+30--44 & female & no  & 10{,}122 & 206 & 2.04 \\
+45--65 & male   & no  & 13{,}158 & 134 & 1.02 \\
+45--65 & female & no  & 12{,}616 & 179 & 1.42 \\
+18--29 & male   & yes & 1{,}908 & 50 & 2.62 \\
+18--29 & female & yes & 1{,}933 & 44 & 2.28 \\
+30--44 & male   & yes & 2{,}503 & 38 & 1.52 \\
+30--44 & female & yes & 2{,}336 & 75 & 3.21 \\
+45--65 & male   & yes & 2{,}066 & 20 & 0.97 \\
+45--65 & female & yes & 2{,}242 & 47 & 2.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Lifestyle main-effect estimates: unweighted vs sampling-IPW (kg CO$_2$e/year). Both columns are estimated from the interaction specification (Section~S6.1), so unweighted coefficients differ slightly from the headline additive estimates reported in the main text.}
+\label{tab:sampling_ipw}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Outcome} & \textbf{Unweighted} & \textbf{$p$ (unw.)} & \textbf{IPW} & \textbf{$p$ (IPW)} \\
+\midrule
+Car-free      & Total    & $-$1{,}507 & $<$0.001 & $-$1{,}460 & $<$0.001 \\
+Car-free      & Direct   & $-$1{,}249 & $<$0.001 & $-$1{,}244 & $<$0.001 \\
+Car-free      & Indirect & $-$258    & 0.38    & $-$216    & 0.45 \\
+Flight-free   & Total    & $-$2{,}064 & $<$0.001 & $-$1{,}973 & $<$0.001 \\
+Flight-free   & Direct   & $-$1{,}846 & $<$0.001 & $-$1{,}793 & $<$0.001 \\
+Flight-free   & Indirect & $-$218    & 0.31    & $-$180    & 0.46 \\
+Meat-free    & Total    & $-$479    & 0.095   & $-$442    & 0.13 \\
+Meat-free    & Direct   & $-$469    & $<$0.001 & $-$485    & $<$0.001 \\
+Meat-free    & Indirect & $-$10     & 0.97    & $+$42     & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/si_forest_robustness.png}
+\caption{Robustness comparison of total-outcome lifestyle coefficients (kg CO$_2$e/year) across estimation strategies: unweighted baseline ($N=1{,}297$), inverse-probability weighted (IPW), and green-sample replication ($N=1{,}909$). Points show estimates; horizontal bars show 95\% confidence intervals.}
+\label{fig:robustness_comparison}
+\end{figure}
+
+% =========================================================
+% S11
+% =========================================================
+\section*{S11. Income and urban/rural sensitivity}
+Three-way interactions test whether ESI moderation varies systematically across the income distribution or between urban and non-urban contexts.
+
+\subsection*{S11.1 Income quartiles}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Three-way interaction terms: lifestyle $\times$ ESI $\times$ income quartile (total emissions model). \textit{Estimate} is the coefficient on the three-way interaction term, in kg CO$_2$e per person-year; $p$ from HC3-robust standard errors.}
+\label{tab:income_sensitivity}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Term} & \textbf{Estimate} & \textbf{$p$} \\
+\midrule
+Car-free & ESI $\times$ Car-free $\times$ Q2 & $-$47.46 & 0.929 \\
+Car-free & ESI $\times$ Car-free $\times$ Q3 & $-$277.18 & 0.612 \\
+Car-free & ESI $\times$ Car-free $\times$ Q4 & $+$395.59 & 0.538 \\
+Flight-free & ESI $\times$ Flight-free $\times$ Q2 & $+$895.24 & 0.266 \\
+Flight-free & ESI $\times$ Flight-free $\times$ Q3 & $+$49.67 & 0.945 \\
+Flight-free & ESI $\times$ Flight-free $\times$ Q4 & $-$885.05 & 0.300 \\
+Meat-free & ESI $\times$ Meat-free $\times$ Q2 & $+$750.06 & 0.328 \\
+Meat-free & ESI $\times$ Meat-free $\times$ Q3 & $-$932.48 & 0.250 \\
+Meat-free & ESI $\times$ Meat-free $\times$ Q4 & $-$698.21 & 0.620 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+None of the income-quartile three-way interaction terms are statistically significant, indicating that the ESI moderation of lifestyle effects does not vary systematically across the income distribution.
+
+\subsection*{S11.2 Urban/rural (major-city indicator)}
+Car-free living may reflect structural constraints (e.g., limited parking, good public transit) in major cities rather than a deliberate low-carbon choice. To test whether the ESI moderation of lifestyle effects differs between urban and non-urban contexts, we estimate three-way interactions with the major-city indicator. % TODO: insert exact car-free x major-city crosstab from the TRE export
+% (lifestyle_major_city.csv, produced by 95_lifestyle_overlap.R).
+This is particularly relevant for the car-free contrast, since car-free households are disproportionately concentrated in major-city municipalities. Table~\ref{tab:urban_sensitivity} reports results.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Three-way interaction terms: lifestyle $\times$ ESI $\times$ major city (total emissions model). \textit{Estimate} is the coefficient on the three-way interaction term, in kg CO$_2$e per person-year; $p$ from HC3-robust standard errors.}
+\label{tab:urban_sensitivity}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Term} & \textbf{Estimate} & \textbf{$p$} \\
+\midrule
+Car-free & ESI $\times$ Car-free $\times$ Major city & $-$192.46 & 0.774 \\
+Flight-free & ESI $\times$ Flight-free $\times$ Major city & $+$300.46 & 0.653 \\
+Meat-free & ESI $\times$ Meat-free $\times$ Major city & $+$1{,}001.79 & 0.134 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+\begin{flushleft}
+\footnotesize
+\textit{Notes:} Major city = municipality of Stockholm, Gothenburg, or Malm\"{o}. The major-city indicator is included as a main effect and in all lower-order interactions; remaining control variables as in the interaction specification.
+\end{flushleft}
+\end{table}
+
+No three-way term is statistically significant, indicating that the ESI moderation of lifestyle effects operates similarly in urban and non-urban settings. The main lifestyle effects are also robust to this specification.
+
+\subsection*{S11.3 Income $\times$ lifestyle interaction}
+If the headline no-rebound result merely reflected the limited financial slack of adopters, re-spending---and hence indirect emissions---should rise with income among adopters. We test this with an income~$\times$~lifestyle interaction. Disposable income is standardized to unit standard deviation among income-observed households (mean-imputed and flagged otherwise), and we regress each emission outcome (total, direct, indirect) on standardized income, the lifestyle indicator, their interaction, ESI, and the remaining controls, with HC3 standard errors. The coefficient of interest is the income~$\times$~lifestyle term on indirect emissions: a non-significant interaction indicates that the absence of rebound is not an artefact of low adopter budgets, since higher-income adopters---who free more money---do not show systematically higher indirect emissions. Estimates are produced by \texttt{81\_equivalence\_income\_tests.R} and exported to \texttt{income\_lifestyle\_interactions.csv}.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Income $\times$ lifestyle interaction models. Coefficients in kg CO$_2$e per person-year; income is standardized (per 1~SD of disposable income). The income $\times$ lifestyle column is the term of interest. HC3-robust $p$-values; $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$.}
+\label{tab:income_lifestyle}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Outcome} & \textbf{Lifestyle} & \textbf{Income} & \textbf{Income $\times$ lifestyle} \\
+ & & (kg) & (kg/SD) & (kg/SD; $p$) \\
+\midrule
+Car-free    & Total    & $-$1{,}440$^{***}$ & $+$1{,}656$^{**}$  & $-$1{,}035 \ ($p=0.368$) \\
+Car-free    & Direct   & $-$1{,}244$^{***}$ & $+$228            & $-$169 \ ($p=0.489$) \\
+Car-free    & Indirect & $-$195             & $+$1{,}428$^{***}$ & $-$866 \ ($p=0.373$) \\
+Flight-free & Total    & $-$2{,}075$^{***}$ & $+$422            & $+$1{,}176 \ ($p=0.311$) \\
+Flight-free & Direct   & $-$1{,}841$^{***}$ & $+$125            & $-$245 \ ($p=0.504$) \\
+Flight-free & Indirect & $-$234             & $+$298            & $+$1{,}421 \ ($p=0.089$) \\
+Meat-free   & Total    & $-$507             & $+$962            & $-$171 \ ($p=0.872$) \\
+Meat-free   & Direct   & $-$484$^{***}$     & $+$21             & $-$79 \ ($p=0.141$) \\
+Meat-free   & Indirect & $-$22              & $+$941            & $-$92 \ ($p=0.930$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+None of the income~$\times$~lifestyle interactions on indirect emissions reach significance at the 5\% level. The only marginal term is flight-free ($+$1{,}421~kg/SD, $p=0.089$), in the direction of modestly higher indirect emissions among higher-income flight-free households; the car-free and meat-free interactions are negative and far from significant. The income main effect on indirect emissions is itself positive and significant for car-free households (and positive throughout), confirming that higher income is associated with higher indirect emissions in general---but this gradient does not differ systematically between adopters and their comparison groups. The headline no-rebound pattern is therefore not explained by adopters' limited financial slack.
+
+% =========================================================
+% S12
+% =========================================================
+\section*{S12. Composition of indirect differences across broad consumption domains}
+
+The category-level decomposition (Figure~\ref{fig:cat_decomp}) shows where indirect emission differences come from across non-focal consumption domains, and how these patterns differ by environmental self-identity (ESI). For each lifestyle contrast, the focal domain is excluded (car \& public transport for car-free, aviation for flight-free, food for meat-free households), and category-level estimates are evaluated at $+1$~SD (high ESI) and $-1$~SD (low ESI).
+
+Two regularities stand out. First, at high ESI the indirect reductions are broadly distributed: many non-focal domains contribute small to moderate negative differences, with no single category accounting for the bulk of the effect. This pattern is consistent with general consumption restraint among environmentally identified adopters, and it is most pronounced in the categories that are themselves emission-intensive (food, vacation \& long-distance travel, other products). Second, at low ESI the residual differences concentrate in specific substitution channels that are intuitively linked to the foregone behaviour: car-free low-ESI households show a clear positive estimate in aviation \& long-distance travel ($+$0.24~tCO$_2$e), suggesting substitution toward flying; flight-free low-ESI households show a positive estimate in car \& public transport ($+$0.27). Meat-free low-ESI households show a positive estimate in other products ($+$0.35) and a smaller positive estimate in car \& public transport ($+$0.19).
+
+For car-free households at high ESI, reductions are spread across other products ($-$0.23), food ($-$0.22), and other/misc ($-$0.16), with smaller negative contributions from vacation \& LDT, other services, and housing. For flight-free households at high ESI, reductions span food ($-$0.18), vacation \& LDT ($-$0.15), other/misc ($-$0.14), and other products ($-$0.10). For meat-free households at high ESI, the directionally largest reductions are in aviation \& LDT ($-$0.13) and car \& public transport ($-$0.10), although the aggregate high-ESI indirect effect for this contrast is not statistically significant ($p=0.23$).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.90\textwidth]{../results/category_decomposition_esi.png}
+\caption{Category-level decomposition of indirect emission differences by environmental self-identity (ESI). Reproduced from Fig.~4 of the main text. For each lifestyle contrast, horizontal bars show the regression-adjusted emission difference (tCO$_2$e per person-year) in each non-focal consumption domain, evaluated at $+1$~SD ESI (teal) and $-1$~SD ESI (orange), relative to the mean non-adopter at ESI~$= 0$. Own-domain categories are excluded from each panel.}
+\label{fig:cat_decomp}
+\end{figure}
+
+% =========================================================
+% S13
+% =========================================================
+\section*{S13. Green-sample replication robustness}
+The green oversample (Section~S1) is recruited from electoral districts with high Green Party vote shares but, as Table~\ref{tab:esi_benchmark} shows, it does \emph{not} score higher than the random sample on the ESI scale. Voting Green and self-identifying as environmental on the three-item instrument therefore measure different things, and the green oversample should not be interpreted as a high-ESI subgroup. We use it instead as an independent verification sample: a different recruitment frame and a different community context, but the same data pipeline.
+
+Figure~\ref{fig:robustness_comparison} compares the green-sample lifestyle main effects on total emissions with the random-sample baseline and the IPW estimates. All three contrasts replicate in direction and significance: car-free $-$1{,}886~kg, $p<0.001$; flight-free $-$1{,}886~kg, $p<0.001$; meat-free $-$640~kg, $p<0.001$. The negative indirect effects are consistently stronger and also reach conventional significance in this larger sample for car-free and flight-free households (and approach it for meat-free). As with the total effects, we treat this as external corroboration of direction, given the non-random recruitment. ESI~$\times$~lifestyle interactions on total emissions are non-significant in the green sample, consistent with the random-sample finding that interaction terms on total emissions are typically small.
+
+% =========================================================
+% S14
+% =========================================================
+\section*{S14. Sensitivity to transaction recategorisation}
+The main pipeline applies a set of pre-treatment rules that correct systematic misclassifications in the automatic transaction categories before groups and outcomes are defined. The most consequential corrections concern aviation: the automatic categoriser tags a substantial share of structurally implausible transactions as air travel---transfers in round amounts, payments recurring in identical amounts across consecutive months, and multiple identical charges on the same day or in the same month---which are reclassified out of aviation on the basis of amount, recurrence, and timing alone. These rules were specified from transaction structure, without reference to lifestyle group or emissions, and are applied identically to adopters and non-adopters.
+
+To show how much the results depend on this correction, we re-estimated the main interaction models on the uncorrected automatic categories (the \texttt{full\_data\_norecats\_260121.dta} input), holding the sample and all controls fixed ($N=1{,}297$; Table~\ref{tab:recategorized}). All three lifestyle main effects on total emissions remain negative and all ESI~$\times$~lifestyle interactions remain small and non-significant ($p\geq0.52$), as in the main analysis. The car-free ($-$670~kg, $p<0.001$) and meat-free ($-$358~kg, $p<0.001$) effects remain significant, while the flight-free total effect attenuates to non-significance ($-$123~kg, $p=0.10$).
+
+The flight-free attenuation is expected and reflects measurement error in the uncorrected data rather than fragility of the finding. Because flight-free status is defined as zero aviation spending, false-positive aviation transactions cause genuinely flight-free households to be misclassified as flyers and moved into the comparison group; this contaminates the comparison group with non-flyers, lowers its measured aviation emissions, and dilutes the contrast toward zero. Removing these structurally implausible transactions restores the correct group assignment. The corrected categorisation is therefore the appropriate basis for the flight-free contrast, and the uncorrected estimate is a lower bound degraded by known aviation misclassification.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Total-emissions lifestyle main effects and ESI~$\times$~lifestyle interactions estimated on the uncorrected automatic transaction categories (kg CO$_2$e/year; $N=1{,}297$).}
+\label{tab:recategorized}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Lifestyle} & \textbf{Term} & \textbf{Estimate} & \textbf{$p$} \\
+\midrule
+Car-free    & Lifestyle main effect      & $-$670 & $<$0.001 \\
+Car-free    & ESI $\times$ lifestyle      & $+$44  & 0.52 \\
+Flight-free & Lifestyle main effect      & $-$123 & 0.10 \\
+Flight-free & ESI $\times$ lifestyle      & $-$37  & 0.59 \\
+Meat-free   & Lifestyle main effect      & $-$358 & $<$0.001 \\
+Meat-free   & ESI $\times$ lifestyle      & $+$10  & 0.91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =========================================================
+% S15
+% =========================================================
+\section*{S15. Data and code availability}
+\DIFdelbegin \DIFdel{All analysis code and SI-generation scripts }\DIFdelend \DIFaddbegin \DIFadd{This Supplementary Information is supplied as a standalone document. Analysis code and disclosure-controlled aggregate outputs }\DIFaddend are maintained in the project repository. Individual-level \DIFdelbegin \DIFdel{bank }\DIFdelend transaction and registry microdata cannot be \DIFdelbegin \DIFdel{publicly shared due to }\DIFdelend \DIFaddbegin \DIFadd{shared publicly because of }\DIFaddend legal and ethical restrictions\DIFdelbegin \DIFdel{. The exported disclosure-controlled result files in the }\texttt{\DIFdel{Results}} %DIFAUXCMD
+\DIFdel{folder provide the aggregated evidence used in this manuscript draft}\DIFdelend .
+
+% =========================================================
+% References
+% =========================================================
+\bibliographystyle{apalike}
+\bibliography{references}
+
+\end{document}
