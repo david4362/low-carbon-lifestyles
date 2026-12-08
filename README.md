@@ -34,7 +34,7 @@ The pipeline is orchestrated by `master_analysis.R`, which sources all other scr
 | Variable construction | `30_stat_vars.R` |
 | Main models | `40_interactions.R`, `50_regressions.R` |
 | Main figures | `60_waterfall.R`, `70_S7.R` |
-| Robustness & SI | `80_deferred_consumption_tests.R`, `90_SI.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R` |
+| Robustness & SI | `80_deferred_consumption_tests.R`, `81_equivalence_income_tests.R`, `82_account_coverage.R`, `90_SI.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R` |
 
 ## File descriptions
 
@@ -64,6 +64,8 @@ The pipeline is orchestrated by `master_analysis.R`, which sources all other scr
 | File | Step | Description |
 |---|---|---|
 | `80_deferred_consumption_tests.R` | 10 | Extended-window robustness: re-fits models over all post-COVID months to test deferred consumption |
+| `81_equivalence_income_tests.R` | 10c | Equivalence tests and income x lifestyle sensitivity models |
+| `82_account_coverage.R` | 10d | Tests connected-account balance and re-estimates additive and interaction models with account controls, account strata, and spending-to-income coverage restrictions |
 | `90_SI.R` | 14 | Supplementary residual diagnostics: violin plots, bootstrap CIs, ESI-tetrile group tables |
 | `91_interaction_plot.R` | 14b | Continuous ESI interaction plot (adopter vs non-adopter lines with HC3 CIs) |
 | `92_category_decomposition_esi.R` | 14b | Category-level decomposition of indirect CO2e at high/low ESI - grouped bar chart |
@@ -96,10 +98,12 @@ The pipeline includes extensive robustness tests:
 6. **Uncategorized-threshold sensitivity** (Step 9): Varies the max uncategorized-share threshold (5%-20%)
 7. **P99 winsorization sensitivity ladder** (Step 9b): Compares no-capping through full-capping specifications
 8. **Deferred-consumption tests** (Step 10): Extended observation window post-COVID
-9. **Recategorized-transactions robustness** (Step 11): Uses original (non-recategorized) transaction classifications
-10. **Green-sample replication** (Step 12): Non-random self-selected subsample
-11. **Diet-definition robustness** (Step 13): Alternative diet group definitions
-12. **SI residual diagnostics** (Step 14): Bootstrap CIs on residual sign shares
+9. **Equivalence and income interactions** (Step 10c): TOST bounds and income-dependent lifestyle differences
+10. **Connected-account coverage** (Step 10d): Account balance, adjusted models, account strata, and spending-to-income restrictions
+11. **Recategorized-transactions robustness** (Step 11): Uses original (non-recategorized) transaction classifications
+12. **Green-sample replication** (Step 12): Non-random self-selected subsample
+13. **Diet-definition robustness** (Step 13): Alternative diet group definitions
+14. **SI residual diagnostics** (Step 14): Bootstrap CIs on residual sign shares
 
 ## How to run
 

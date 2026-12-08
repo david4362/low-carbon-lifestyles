@@ -79,6 +79,14 @@ for (nm in .pf_required) {
   }
 }
 
+if (exists("users") && !"nr-of-bank-accounts" %in% names(users)) {
+  cat("  X  users$`nr-of-bank-accounts` MISSING\n")
+  .pf_problems <- c(.pf_problems,
+                    "users missing column: nr-of-bank-accounts")
+} else if (exists("users")) {
+  cat("  OK users$`nr-of-bank-accounts` present\n")
+}
+
 # --- Deep-check sampling_frame (the object that broke the Jun run) ----------
 cat("\nsampling_frame detail (drives the sampling-IPW table):\n")
 if (!exists("sampling_frame") || !is.data.frame(sampling_frame)) {

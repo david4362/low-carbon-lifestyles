@@ -22,6 +22,7 @@
 #   STEP 9b  P99 winsorization sensitivity ladder
 #   STEP 10  Deferred-consumption tests
 #   STEP 10c Equivalence (TOST) + income x lifestyle two-way tests
+#   STEP 10d Connected-bank-account coverage robustness
 #   STEP 11  Recategorized transactions
 #   STEP 12  Green-sample replication
 #   STEP 13  Diet-definition robustness
@@ -939,6 +940,15 @@ tryCatch(source_R("81_equivalence_income_tests.R"),
 cat("\n")
 
 # ===========================================================================
+# STEP 10d — Connected-bank-account coverage robustness
+# ===========================================================================
+cat("--- Step 10d: Connected Bank Account Coverage ---\n")
+output <- output_dir
+tryCatch(source_R("82_account_coverage.R"),
+         error = function(e) cat(sprintf("  STEP 10d FAILED (82_account_coverage.R): %s\n", conditionMessage(e))))
+cat("\n")
+
+# ===========================================================================
 # STEP 11 — Recategorized-transactions robustness
 # ===========================================================================
 cat("--- Step 11: Recategorized Transactions Robustness ---\n")
@@ -1278,6 +1288,8 @@ if (isTRUE(SYNC_RESULTS_TO_MANUSCRIPT_DIR)) {
     "sensitivity_p99_ladder.csv",
     "deferred_consumption_extended_window.csv",
     "equivalence_tests.csv","income_lifestyle_interactions.csv",
+    "account_coverage_descriptives.csv","account_coverage_balance.csv",
+    "account_coverage_robustness.csv",
     "robustness_green_sample_summary.csv","robustness_recategorized_summary.csv",
     "robustness_diet_definitions_summary.csv",
     "lifestyle_overlap.csv","lifestyle_overlap_summary.csv",
