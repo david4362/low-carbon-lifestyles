@@ -1,8 +1,4 @@
-###############################################################################
-# CSV TABLE PNG HELPERS
-#
-# Utility functions to render CSV outputs as readable PNG tables.
-###############################################################################
+# Define helper functions that render exported CSV tables as PNG images.
 
 if (!requireNamespace("gridExtra", quietly = TRUE)) {
   stop("Package 'gridExtra' is required for PNG table rendering. Install with install.packages('gridExtra').")

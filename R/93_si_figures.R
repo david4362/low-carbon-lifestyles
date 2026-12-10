@@ -1,14 +1,7 @@
-###############################################################################
-# SI figures: replace key tables with forest/coefficient plots
-#
-# Generates:
-#   1. si_forest_main.png       — Key regression coefficients (replaces Tables 10+11)
-#   2. si_threshold_sensitivity.png — Uncategorized threshold robustness (replaces Table 6)
-#   3. si_forest_diet.png       — Diet-definition robustness (replaces Table 7)
-#   4. si_forest_robustness.png — IPW + green sample comparison (replaces Tables 15+18)
-#
-# Reads from exported CSVs in results/
-###############################################################################
+# Create four supplementary coefficient plots from the exported CSV tables in
+# `output`. This script saves `si_forest_main.png`,
+# `si_threshold_sensitivity.png`, `si_forest_diet.png`, and
+# `si_forest_robustness.png`.
 
 library(ggplot2)
 library(dplyr)
@@ -16,11 +9,9 @@ library(tidyr)
 
 if (!exists("output") || !nzchar(output)) output <- "results"
 
-# ---------- Shared helpers ----------
 lifestyle_labels <- c("no_car" = "Car-free", "no_flying" = "Flight-free", "no_meat" = "Meat-free")
 outcome_labels <- c("total" = "Total", "direct" = "Direct", "indirect" = "Indirect")
 
-# Common theme for forest plots
 theme_forest <- function() {
   theme_minimal(base_size = 10) +
     theme(
@@ -33,29 +24,23 @@ theme_forest <- function() {
     )
 }
 
-###########################################################################
-# 1. Key regression coefficients — forest plot (replaces Tables 10+11)
-###########################################################################
+# Plot the main effects of each lifestyle and their identity interactions from
+# the main regressions for emissions in metric tons of CO2e per year.
 cat("[1/4] Key regression coefficients forest plot...\n")
 
 reg_co2e <- read.csv(file.path(output, "interaction regressions co2e.csv"))
 
-# Extract lifestyle main effects and ESI × lifestyle interactions
-# model_name encodes lifestyle × outcome
 key_terms <- reg_co2e |>
   filter(grepl("TRUE$", term) | grepl(":.*TRUE$", term)) |>
   filter(!grepl("separate_house|sex|no_children|pop_density|major_city|education|income|age_group", term)) |>
   mutate(
-    # Identify lifestyle
     lifestyle = case_when(
       grepl("no_car", term) ~ "no_car",
       grepl("no_flying", term) ~ "no_flying",
       grepl("no_meat", term) ~ "no_meat",
       TRUE ~ NA_character_
     ),
-    # Identify coefficient type
     coef_type = ifelse(grepl("esi", term), "ESI \u00d7 Lifestyle", "Lifestyle main effect"),
-    # Identify outcome from model_name
     outcome = case_when(
       grepl("^Total", model_name) ~ "Total",
       grepl("^Direct", model_name) ~ "Direct",
@@ -63,7 +48,6 @@ key_terms <- reg_co2e |>
     ),
     ci_low = estimate - 1.96 * std.error,
     ci_high = estimate + 1.96 * std.error,
-    # Convert to tCO2e for readability
     est_t = estimate / 1000,
     ci_low_t = ci_low / 1000,
     ci_high_t = ci_high / 1000,
@@ -98,40 +82,15 @@ ggsave(file.path(output, "si_forest_main.png"), p1,
        width = 22, height = 8, units = "cm", dpi = 300, bg = "white")
 cat("  Saved: si_forest_main.png\n")
 
-###########################################################################
-# 2. Threshold sensitivity — dot plot (replaces Table 6)
-###########################################################################
+# Plot estimates for total and indirect emissions across the four thresholds
+# for uncategorized spending.
 cat("[2/4] Threshold sensitivity dot plot...\n")
 
 sens <- read.csv(file.path(output, "sensitivity_uncat_threshold.csv"))
 
-# Add baseline 10% from main interaction regressions
-baseline_10 <- reg_co2e |>
-  filter(grepl("TRUE$", term), !grepl("esi", term),
-         !grepl("separate_house|sex|no_children|pop_density|major_city|education|income|age_group", term)) |>
-  mutate(
-    lifestyle = case_when(
-      grepl("no_car", term) ~ "no_car",
-      grepl("no_flying", term) ~ "no_flying",
-      grepl("no_meat", term) ~ "no_meat"
-    ),
-    outcome_type = case_when(
-      grepl("^Total", model_name) ~ "total",
-      grepl("^Indirect", model_name) ~ paste0("indirect_", lifestyle)
-    )
-  ) |>
-  filter(!is.na(outcome_type)) |>
-  transmute(
-    threshold = 0.10, lifestyle = lifestyle, outcome = outcome_type,
-    N = model_n, variable = term,
-    estimate = estimate, stderr = std.error, t = statistic, p = p.value
-  )
-
-sens_all <- bind_rows(sens, baseline_10)
-
-# Extract lifestyle main effects (total + indirect)
-sens_plot <- sens_all |>
-  filter(grepl("TRUE$", variable), !grepl("esi", variable)) |>
+sens_plot <- sens |>
+  filter(threshold %in% c(0.05, 0.10, 0.15, 0.20),
+         grepl("TRUE$", variable), !grepl("esi", variable)) |>
   mutate(
     lifestyle = case_when(
       grepl("no_car", variable) ~ "Car-free",
@@ -163,7 +122,8 @@ p2 <- ggplot(sens_plot, aes(x = threshold_pct, y = estimate / 1000, colour = sig
   labs(
     x = "Uncategorized-share threshold",
     y = expression("Coefficient (tCO"[2]*"e/year)"),
-    caption = "Baseline threshold = 10%. Whiskers: 95% CI (HC3 robust SEs)."
+    caption = paste("Each threshold reselects participants and complete windows.",
+                    "Whiskers: 95% CI (HC3 robust SEs).")
   ) +
   theme_forest() +
   theme(
@@ -174,14 +134,14 @@ ggsave(file.path(output, "si_threshold_sensitivity.png"), p2,
        width = 20, height = 14, units = "cm", dpi = 300, bg = "white")
 cat("  Saved: si_threshold_sensitivity.png\n")
 
-###########################################################################
-# 3. Diet-definition robustness — forest plot (replaces Table 7)
-###########################################################################
+# Plot estimates for total, direct, and indirect emissions across alternative
+# definitions of meat-free diets.
 cat("[3/4] Diet-definition forest plot...\n")
 
 diet <- read.csv(file.path(output, "robustness_diet_definitions.csv"))
+diet_summary_for_plot <- read.csv(file.path(output, "robustness_diet_definitions_summary.csv"))
+vegan_n_for_plot <- diet_summary_for_plot$n_group[diet_summary_for_plot$definition == "vegan_only"]
 
-# Extract lifestyle main effects for each definition × outcome
 diet_plot <- diet |>
   filter(grepl("TRUE$", variable), !grepl("esi", variable)) |>
   mutate(
@@ -207,7 +167,6 @@ diet_plot <- diet |>
     def_label = factor(def_label, levels = rev(unique(def_label[order(definition)])))
   )
 
-# Reorder factor levels for clean display
 ordered_defs <- diet_plot |>
   distinct(definition, def_label) |>
   mutate(ord = case_when(
@@ -231,7 +190,8 @@ p3 <- ggplot(diet_plot, aes(x = estimate / 1000, y = def_label, colour = sig)) +
   labs(
     x = expression("Coefficient (tCO"[2]*"e/year)"),
     y = NULL,
-    caption = "Whiskers: 95% CI (HC3 robust SEs). Vegan-only (n=19): interpret with caution."
+    caption = sprintf("Whiskers: 95%% CI (HC3 robust SEs). Vegan-only (n=%d): interpret with caution.",
+                      vegan_n_for_plot)
   ) +
   theme_forest() +
   theme(
@@ -242,13 +202,10 @@ ggsave(file.path(output, "si_forest_diet.png"), p3,
        width = 22, height = 9, units = "cm", dpi = 300, bg = "white")
 cat("  Saved: si_forest_diet.png\n")
 
-###########################################################################
-# 4. Robustness comparison: baseline vs IPW vs green sample (replaces
-#    Tables 15 + 18)
-###########################################################################
+# Compare baseline estimates with estimates that use inverse probability
+# weights and estimates from the green sample.
 cat("[4/4] Robustness comparison forest plot...\n")
 
-# --- Baseline (from interaction regressions) ---
 baseline <- reg_co2e |>
   filter(grepl("TRUE$", term), !grepl("esi", term),
          !grepl("separate_house|sex|no_children|pop_density|major_city|education|income|age_group", term)) |>
@@ -268,7 +225,6 @@ baseline <- reg_co2e |>
   filter(!is.na(lifestyle), !is.na(outcome)) |>
   select(lifestyle, outcome, estimate, std.error, p.value, source)
 
-# --- IPW ---
 ipw <- read.csv(file.path(output, "ipw_robustness.csv"))
 ipw_main <- ipw |>
   filter(grepl("TRUE$", variable), !grepl("esi", variable),
@@ -291,7 +247,6 @@ ipw_main <- ipw |>
   select(lifestyle, outcome, estimate, stderr, p.value, source) |>
   rename(std.error = stderr)
 
-# --- Green sample ---
 green <- read.csv(file.path(output, "robustness_green_sample.csv"))
 green_main <- green |>
   filter(grepl("TRUE$", variable), !grepl("esi", variable),
@@ -315,7 +270,6 @@ green_main <- green |>
   select(lifestyle, outcome, estimate, stderr, p.value, source) |>
   rename(std.error = stderr)
 
-# Combine
 robust_df <- bind_rows(baseline, ipw_main, green_main) |>
   mutate(
     ci_low = estimate - 1.96 * std.error,

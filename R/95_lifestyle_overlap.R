@@ -1,8 +1,6 @@
-###############################################################################
-# 95_lifestyle_overlap.R — lifestyle group overlap table + Venn diagram (SI).
-# Requires: target_data (from 30_stat_vars.R), output (results dir).
-# Writes:   lifestyle_overlap.csv/.png, lifestyle_overlap_venn.png
-###############################################################################
+# Count overlap across the three low-carbon lifestyles and draw a Venn
+# diagram. This script requires `target_data` and `output`, and writes the
+# overlap tables and figure to `output`.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -14,17 +12,18 @@ suppressPackageStartupMessages({
 
 .ov_n <- nrow(.ov_data)
 
-# --- 8-cell overlap table ----------------------------------------------------
+# Count participants in each of the eight lifestyle combinations and mark
+# cells with fewer than five participants for disclosure review.
 lifestyle_overlap <- .ov_data |>
   count(no_car, no_flying, no_meat, name = "N") |>
   arrange(desc(no_car), desc(no_flying), desc(no_meat)) |>
   mutate(
     share = round(N / .ov_n, 4),
-    # TRE disclosure rule of thumb; export officer makes the final call
     small_cell_flag = N < 5
   )
 
-# Marginals and pairwise overlaps (convenience for SI text)
+# Compute counts of single lifestyles and pairwise overlap across all
+# participants with complete lifestyle indicators.
 .mar <- function(expr) sum(expr)
 lifestyle_overlap_summary <- tibble(
   group = c("car_free", "flight_free", "meat_free",
@@ -44,7 +43,8 @@ write.csv(lifestyle_overlap, file.path(output, "lifestyle_overlap.csv"),
 write.csv(lifestyle_overlap_summary,
           file.path(output, "lifestyle_overlap_summary.csv"), row.names = FALSE)
 
-# Lifestyle x major-city crosstab (verifies/replaces the SI S11.2 shares)
+# Compute the share of participants who live in major cities for each
+# lifestyle group.
 if ("major_city" %in% names(.ov_data)) {
   lifestyle_major_city <- tibble(
     group = c("car_free", "car_owner", "flight_free", "flyer",
@@ -66,13 +66,13 @@ if ("major_city" %in% names(.ov_data)) {
   cat("  Saved: lifestyle_major_city.csv\n")
 }
 
-# --- Venn diagram (three fixed circles, no extra packages) -------------------
+# Draw a three-circle Venn diagram with counts and percentages for each
+# overlap region.
 .circle <- function(cx, cy, r, n = 200) {
   t <- seq(0, 2 * pi, length.out = n)
   data.frame(x = cx + r * cos(t), y = cy + r * sin(t))
 }
 
-# Region counts (Venn cells)
 .cnt <- function(car, fly, meat)
   sum(.ov_data$no_car == car & .ov_data$no_flying == fly & .ov_data$no_meat == meat)
 v100 <- .cnt(TRUE, FALSE, FALSE);  v010 <- .cnt(FALSE, TRUE, FALSE)

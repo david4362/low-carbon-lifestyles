@@ -6,35 +6,37 @@ The project examines whether adopting low-carbon lifestyles — no car, no flyin
 
 ## Data
 
-The analysis uses transaction-level bank data from Swedish households linked with survey responses and national income registers. The real data resides in a secure research environment (TRE); `10_load_data.R` is a local placeholder that falls back to a pre-filtered `.RData` file when the shared data directory is unavailable.
+The analysis uses daily bank spending and emissions linked with survey responses and national registers. The real data remains in the secure research environment (TRE); it is not included in this repository. `R/10_load_data.R` sources the project-local `R/load_common_data.R`, then prepares the tables and dot-suffixed category names used by this pipeline. No separate TRE code directory is needed.
+
+The shared loader reads the fixed raw files under `/safe/data/studie_konsumtion_och_attityder/data_raw`. Its main transaction input is `konsumtionskollen/full_data_norecats_filters_260121.dta`. The local copy at `R/load_common_data.R` is byte-identical to the workspace master at `scripts/load_common_data.R` and should be synced when that master changes. The loader constructs a large long transaction table before the project adapter releases it, so allow sufficient memory.
 
 Key input objects expected after the data-loading step:
 
 | Object | Description |
 |---|---|
-| `transactions` | Transaction-level spending and emissions per user-month-category |
-| `survey` | Survey responses including ESI items (array3_8, array3_9, array3_11) |
-| `users` | User demographics, profile fields, population density |
-| `monthly_incomes` | Monthly income from SCB registers |
-| `sampling_frame` | Random-invitation frame for sampling-IPW robustness |
+| `transactions` | Daily spending and emissions per participant, in wide category columns |
+| `survey` | Latest survey response per participant, including the ESI items |
+| `users` | Latest app profile per participant, joined to frame and register fields |
+| `monthly_incomes` | Bank income aggregated by participant, month, and category |
+| `sampling_frame` | First demographics record per participant for sampling-IPW robustness |
 
 Static lookups: `broad-category.csv`, `broad-category-kr.csv`, `categories.csv`, `deso_2018_density.csv`.
 
 ## Pipeline overview
 
-The pipeline is orchestrated by `master_analysis.R`, which sources all other scripts in sequence.
+The pipeline is orchestrated by `R/master_analysis.R`, which sources all other scripts in sequence. All script names in the tables below are relative to `R/`; test scripts are in `R/tests/`. Run the commands below from the project root, where the lookup CSVs, outputs, and manuscript folders reside.
 
 ### Execution order
 
 | Phase | Scripts |
 |---|---|
 | Foundation | `00_constants.R`, `01_utils.R`, `02_csv_table_png.R` |
-| Data loading | `10_load_data.R` |
+| Data loading | `10_load_data.R`, `load_common_data.R` |
 | Filtering | `20_filter_data.R` |
 | Variable construction | `30_stat_vars.R` |
 | Main models | `40_interactions.R`, `50_regressions.R` |
 | Main figures | `60_waterfall.R`, `70_S7.R` |
-| Robustness & SI | `80_deferred_consumption_tests.R`, `81_equivalence_income_tests.R`, `82_account_coverage.R`, `90_SI.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R` |
+| Robustness & SI | `80_deferred_consumption_tests.R`, `81_equivalence_income_tests.R`, `82_account_coverage.R`, `83_uncategorized_sensitivity.R`, `90_SI.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R` |
 
 ## File descriptions
 
@@ -46,12 +48,13 @@ The pipeline is orchestrated by `master_analysis.R`, which sources all other scr
 | `01_utils.R` | Reusable helpers: person-level aggregation, P99 winsorization, robust regression (`fit_robust`), control-data builder, ESI construction |
 | `02_csv_table_png.R` | Renders CSV output tables as PNG images for quick inspection |
 | `col_specs.R` | Column type specifications for faster CSV reading |
+| `load_common_data.R` | Shared raw TRE reads, register joins, category renames, and aviation override |
 
 ### Pipeline steps (run in order)
 
 | File | Step | Description |
 |---|---|---|
-| `10_load_data.R` | 1 | Loads data from the shared TRE directory or falls back to a local `.RData`; applies aviation emission-intensity override |
+| `10_load_data.R` | 1 | Sources the local shared loader and builds this project's views, or loads a local mock `.RData` |
 | `20_filter_data.R` | 2 | Selects the analytical sample: consecutive qualifying months, random-sample restriction, adult-only households, credit-card-share exclusion |
 | `30_stat_vars.R` | 3 | Builds ESI (factor analysis on 3 survey items), control variables, and lifestyle indicators (`no_car`, `no_flying`, `no_meat`) |
 | `40_interactions.R` | 4 | Fits 9 ESI x lifestyle interaction models (3 lifestyles x {total, direct, indirect}) for both CO2e and SEK, with HC3 robust SEs |
@@ -65,7 +68,8 @@ The pipeline is orchestrated by `master_analysis.R`, which sources all other scr
 |---|---|---|
 | `80_deferred_consumption_tests.R` | 10 | Extended-window robustness: re-fits models over all post-COVID months to test deferred consumption |
 | `81_equivalence_income_tests.R` | 10c | Equivalence tests and income x lifestyle sensitivity models |
-| `82_account_coverage.R` | 10d | Tests connected-account balance and re-estimates additive and interaction models with account controls, account strata, and spending-to-income coverage restrictions |
+| `82_account_coverage.R` | 10d | Tests connected-account balance and re-estimates additive and interaction models with account controls, account strata, and spending-to-income coverage restrictions; exports model statuses and income-month coverage |
+| `83_uncategorized_sensitivity.R` | 9 | Reselects participants and complete windows at each uncategorized threshold; checks that the baseline matches the main analysis |
 | `90_SI.R` | 14 | Supplementary residual diagnostics: violin plots, bootstrap CIs, ESI-tetrile group tables |
 | `91_interaction_plot.R` | 14b | Continuous ESI interaction plot (adopter vs non-adopter lines with HC3 CIs) |
 | `92_category_decomposition_esi.R` | 14b | Category-level decomposition of indirect CO2e at high/low ESI - grouped bar chart |
@@ -95,12 +99,12 @@ The pipeline includes extensive robustness tests:
 3. **Proportional re-spending benchmark** (Step 7): Counterfactual rebound estimation
 4. **Non-adopter baselines** (Step 7b): Predicted footprints at ESI = 0
 5. **Income-quartile & urban/rural sensitivity** (Step 8): Three-way interactions
-6. **Uncategorized-threshold sensitivity** (Step 9): Varies the max uncategorized-share threshold (5%-20%)
+6. **Uncategorized-threshold sensitivity** (Step 9): Reselects participants and complete windows at thresholds from 5% to 20%, retaining the main-analysis ESI scale.
 7. **P99 winsorization sensitivity ladder** (Step 9b): Compares no-capping through full-capping specifications
 8. **Deferred-consumption tests** (Step 10): Extended observation window post-COVID
 9. **Equivalence and income interactions** (Step 10c): TOST bounds and income-dependent lifestyle differences
 10. **Connected-account coverage** (Step 10d): Account balance, adjusted models, account strata, and spending-to-income restrictions
-11. **Recategorized-transactions robustness** (Step 11): Uses original (non-recategorized) transaction classifications
+11. **Transaction-classification robustness** (Step 11): The default source is the same non-recategorized file used by the main analysis. Step 11 also caps daily cells and does not apply the main aviation override, so it is not a comparison of distinct classifications.
 12. **Green-sample replication** (Step 12): Non-random self-selected subsample
 13. **Diet-definition robustness** (Step 13): Alternative diet group definitions
 14. **SI residual diagnostics** (Step 14): Bootstrap CIs on residual sign shares
@@ -109,63 +113,64 @@ The pipeline includes extensive robustness tests:
 
 ### In the TRE (Trusted Research Environment)
 
+Copy the whole project folder into a separate TRE working directory. In a fresh R session, run:
+
 ```r
-source("master_analysis.R")
+options(lowcarbon.data_mode = "tre", lowcarbon.sync_results = FALSE)
+source("R/05_preflight_check.R", keep.source = TRUE)
+# If the preflight says GO:
+source("R/master_analysis.R", keep.source = TRUE)
 ```
 
-This runs the complete 15-step pipeline and writes all outputs to `output/`.
+TRE mode reads the project-local loader and stops if a raw file is unavailable. The default `"auto"` mode uses the TRE when the study directory exists, and otherwise loads a local `.RData` file. Explicit `"mock"` mode always uses the local file. Figure generation still writes to `results/`, even when the final sync is disabled.
 
-Configuration switches at the top of `master_analysis.R`:
+The adapted loader has not been verified against the earlier TRE-only loader. See [`TRE_REVIEW_RUNBOOK.md`](TRE_REVIEW_RUNBOOK.md) for the input checks, output review, and comparison with the previous run.
 
-- `ANALYSIS_DATA_MODE` -- `"auto"` (default), `"mock"`, or `"tre"`
-- `SYNC_RESULTS_TO_MANUSCRIPT_DIR` -- auto-copy outputs to a manuscript `Results/` directory
-- `EXPORT_CSV_TABLES_AS_PNG` -- render CSV tables as PNG images
+`EXPORT_CSV_TABLES_AS_PNG` controls the rendering of CSV tables as PNG images.
 
 ### Locally (with mock data)
 
-Ensure a `default_filter.RData` exists in `R/` or the working directory, then:
+Ensure a `default_filter.RData` exists in `R/` or the project directory, then:
 
 ```r
-source("master_analysis.R")
+options(lowcarbon.data_mode = "mock", lowcarbon.sync_results = FALSE)
+source("R/master_analysis.R", keep.source = TRUE)
 ```
 
-The data loader will detect the missing shared directory and fall back to the `.RData` file automatically.
+Set the `MOCK_DATA_FILE` environment variable to use a different local file. Mock mode never invokes the TRE loader.
 
 #### Generating synthetic data
 
 If you don't have access to the real data or `.RData` file, you can generate synthetic data:
 
 ```r
-source("generate_synthetic_data.R")
+source("R/generate_synthetic_data.R")
 ```
 
-This creates `default_filter.RData` with ~1,500 synthetic users and 42 months of transaction data. The synthetic data includes:
-
-- Realistic user demographics (age, sex, education, municipality, etc.)
-- Lifestyle indicators (car ownership, flying, diet)
-- Survey responses with correlated ESI items
-- Monthly income data
-- Transaction spending across all categories with realistic emission intensities
-
-You can adjust `N_USERS` and `N_MONTHS` at the top of `generate_synthetic_data.R` to modify the sample size.
+This creates `default_filter.RData` for technical tests only. Do not interpret or report its outputs as study results. You can adjust `N_USERS` and `N_MONTHS` at the top of `R/generate_synthetic_data.R`.
 
 ### Individual steps
 
-Each script can also be sourced individually after the prerequisite steps have been run. For example, to regenerate only the waterfall plot:
-
-```r
-source("00_constants.R")
-source("01_utils.R")
-source("10_load_data.R")
-source("20_filter_data.R")
-source("30_stat_vars.R")
-source("40_interactions.R")
-source("60_waterfall.R")
-```
+Individual scripts require the objects and exports created by their prerequisite steps. In particular, `R/60_waterfall.R` requires the additive and interaction model exports and the current `non_adopter_baselines.csv`. Run the master script to generate those inputs in the correct order.
 
 ## Required R packages
 
-dplyr, stringr, purrr, tidyr, readr, haven, readxl, clock, collapse, zoo, lubridate, ggplot2, jtools, interactions, stargazer, broom, tidysdm, gt, boot, sandwich, lmtest, car, gridExtra, psych
+data.table, dplyr, stringr, purrr, tidyr, readr, haven, readxl, clock, collapse, zoo, lubridate, ggplot2, jtools, interactions, stargazer, broom, tidysdm, gt, boot, sandwich, lmtest, car, gridExtra, patchwork, psych
+
+## Reviewer-tool checks
+
+From the project directory, these checks exercise the loader and reviewer tools without TRE data. The loader test uses temporary synthetic raw-file fixtures and the project R packages:
+
+```bash
+Rscript R/tests/test_data_loader.R
+Rscript R/tests/test_reviewer_audit.R
+Rscript R/tests/test_review_comparison.R
+Rscript R/tests/test_waterfall_coefficients.R
+Rscript R/tests/test_residual_alignment.R
+Rscript R/tests/test_uncategorized_reselection.R
+```
+
+They check code behavior only. They do not verify the real-data analyses or manuscript values.
 
 ## Outputs
 
@@ -175,7 +180,8 @@ All outputs are written to the `output/` directory (or `output/mock/` in mock mo
 - **Main figures**: `Waterfall.png`, `Waterfall_pres_main.png`, `Waterfall_pres_esi.png`
 - **SI figures**: `S7 detailed {co2e,kr}.png`, `Residuals distribution*.png`, `si_forest_*.png`, `interaction_plot.png`, `category_decomposition_esi.png`
 - **Descriptive tables**: `table1_continuous.csv`, `table1_categorical.csv`, `sample_flow.csv`
-- **Robustness outputs**: `ipw_robustness.csv`, `robustness_sampling_ipw*.csv`, `rebound_benchmark.csv`, `sensitivity_*.csv`, `deferred_consumption_extended_window.csv`, `robustness_green_sample.csv`, `robustness_recategorized.csv`, `robustness_diet_definitions.csv`
+- **Robustness outputs**: `ipw_robustness.csv`, `robustness_sampling_ipw*.csv`, `rebound_benchmark.csv`, `benchmark_bootstrap.csv`, `sensitivity_*.csv`, `deferred_consumption_extended_window.csv`, `robustness_green_sample.csv`, `robustness_recategorized.csv`, `robustness_diet_definitions.csv`
+- **Reviewer audits**: `account_coverage_model_status.csv`, `account_coverage_income_months.csv`, `review_sample_model_audit.csv`, `review_model_missingness.csv`, `review_benchmark_components.csv`, `review_spending_category_audit.csv`, `sensitivity_uncat_window_audit.csv`, and `sensitivity_uncat_model_status.csv`. The comparison script also creates `review_export_comparison.csv` and `review_export_file_status.csv` when both run directories are supplied.
 
 ## Manuscript files
 

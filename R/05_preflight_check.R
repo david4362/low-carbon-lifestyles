@@ -1,30 +1,19 @@
-# 05_preflight_check.R — TRE PRE-FLIGHT CHECK (run BEFORE the long pipeline)
-# ---------------------------------------------------------------------------
-# Purpose: in ~30 seconds, confirm the data loader produced everything the run
-# needs — ESPECIALLY `sampling_frame`, whose absence silently skipped the
-# sampling-IPW table in the Jun 2026 run and left STALE numbers in the SI.
-#
-# HOW TO USE (in the TRE RStudio Console, working dir = the scripts folder):
-#   1. Make sure REAL_LOADER_DIR is set in 10_load_data.R (see TRE_RA_RUNBOOK.txt).
-#   2. Run:  source("05_preflight_check.R")
-#       (or  source("R/05_preflight_check.R") if scripts live under R/)
-#   3. Read the verdict at the bottom:
-#        - "PRE-FLIGHT: GO"     -> safe to source("master_analysis.R")
-#        - "PRE-FLIGHT: NO-GO"  -> fix the listed problem first, then re-run this.
-#
-# This script LOADS DATA (it sources the foundation files + 10_load_data.R if
-# the data objects are not already in memory). It writes nothing and changes no
-# analysis state, so it is safe to run on its own.
-# ---------------------------------------------------------------------------
+# Verify that the TRE data and required objects are available before running
+# the analysis. Run these commands from the project directory in a fresh R
+# session:
+#   options(lowcarbon.data_mode = "tre")
+#   source("R/05_preflight_check.R", keep.source = TRUE)
+# This script loads raw data when they are absent from memory, without
+# building the analytical sample.
 
 cat("\n=============================================================\n")
 cat("TRE PRE-FLIGHT CHECK\n")
 cat("=============================================================\n")
 
-# --- Locate the scripts folder (mirror master_analysis.R's logic) ----------
+# Locate the directory that contains the numbered scripts in the pipeline.
 .pf_dir <- {
-  if      (file.exists("10_load_data.R"))      getwd()
-  else if (file.exists("R/10_load_data.R"))    file.path(getwd(), "R")
+  if      (file.exists("R/10_load_data.R"))    file.path(getwd(), "R")
+  else if (file.exists("10_load_data.R"))      getwd()
   else if (file.exists("Code/10_load_data.R")) file.path(getwd(), "Code")
   else                                         NA_character_
 }
@@ -38,10 +27,11 @@ if (is.na(.pf_dir))
   source(p, keep.source = TRUE)
 }
 
-# --- Load data only if it is not already in memory -------------------------
+# Load the study tables only when they are not already in memory.
 if (!exists("transactions") || !exists("sampling_frame")) {
   cat("\n[1/3] Loading data (sourcing 00_constants.R, 01_utils.R, 10_load_data.R)...\n")
   options(keep.source = TRUE)
+  suppressPackageStartupMessages(library(data.table))
   .pf_src("00_constants.R")
   .pf_src("01_utils.R")
   .pf_src("10_load_data.R")
@@ -49,23 +39,23 @@ if (!exists("transactions") || !exists("sampling_frame")) {
   cat("\n[1/3] Data objects already in memory; skipping re-load.\n")
 }
 
-# --- Confirm we are on the REAL loader, not the local fallback -------------
+# Confirm that the session loaded real TRE data rather than local mock data.
 cat("\n[2/3] Data source:\n")
-.pf_real <- isTRUE(get0("USING_REAL_DATA", ifnotfound = NA))
+.pf_real <- get0("USING_REAL_DATA", ifnotfound = NA)
 if (is.na(.pf_real)) {
   cat("  ?  USING_REAL_DATA flag not set (older loader?). Cannot auto-confirm.\n")
-  cat("     Check the messages above say 'Using real data loader: <path>'.\n")
+  cat("     Check the messages above identify the project-local real data loader.\n")
 } else if (.pf_real) {
   cat("  OK real data loader was used (USING_REAL_DATA = TRUE).\n")
 } else {
-  cat("  X  FELL BACK to local default_filter.RData (USING_REAL_DATA = FALSE).\n")
-  cat("     Set REAL_LOADER_DIR in 10_load_data.R (see runbook section 2).\n")
+  cat("  X  Local mock data was used (USING_REAL_DATA = FALSE).\n")
+  cat("     Set lowcarbon.data_mode = 'tre' and start a fresh R session.\n")
 }
 
-# --- Check the objects the pipeline needs ----------------------------------
+# Check that every required table exists in memory.
 cat("\n[3/3] Required objects:\n")
 .pf_required <- c("users", "survey", "transactions", "monthly_incomes",
-                  "selected_aids", "sampling_frame")
+                  "sampling_frame", "broad_cat", "broad_cat_kr")
 .pf_problems <- character(0)
 
 for (nm in .pf_required) {
@@ -79,19 +69,52 @@ for (nm in .pf_required) {
   }
 }
 
-if (exists("users") && !"nr-of-bank-accounts" %in% names(users)) {
-  cat("  X  users$`nr-of-bank-accounts` MISSING\n")
-  .pf_problems <- c(.pf_problems,
-                    "users missing column: nr-of-bank-accounts")
-} else if (exists("users")) {
-  cat("  OK users$`nr-of-bank-accounts` present\n")
+# Check the columns, date types, and unique participant IDs that downstream
+# scripts require.
+.pf_columns <- list(
+  transactions = c("aid", "date", "aviation.kr", "aviation.co2e", "uncategorized.kr", "da_credit_.kr"),
+  users = c("aid", "date", "user-created", "nr-of-bank-accounts", "age", "sex", "randomsample",
+            "Sun2020Niva", "pop_density", "profile.hometype", "profile.kommun", "profile.ncars",
+            "profile.field_profile_household_adults", "profile.field_profile_household_children",
+            "profile.field_food_diet"),
+  survey = c("aid", "array3_8", "array3_9", "array3_11"),
+  monthly_incomes = c("aid", "date", "category", "income"),
+  broad_cat = c("category", "broad_category"),
+  broad_cat_kr = c("category", "broad_category")
+)
+for (nm in names(.pf_columns)) {
+  if (exists(nm)) {
+    .pf_missing <- setdiff(.pf_columns[[nm]], names(get(nm)))
+    if (length(.pf_missing)) {
+      cat("  X  ", nm, " missing columns: ", paste(.pf_missing, collapse = ", "), "\n", sep = "")
+      .pf_problems <- c(.pf_problems, paste(nm, "missing columns:", paste(.pf_missing, collapse = ", ")))
+    } else {
+      cat("  OK ", nm, " required columns present\n", sep = "")
+    }
+  }
+}
+for (.pf_date in list(c("transactions", "date"), c("users", "user-created"), c("monthly_incomes", "date"))) {
+  if (exists(.pf_date[1]) && .pf_date[2] %in% names(get(.pf_date[1])) &&
+      !inherits(get(.pf_date[1])[[.pf_date[2]]], "Date")) {
+    .pf_problems <- c(.pf_problems, paste(.pf_date[1], .pf_date[2], "is not a Date"))
+  }
+}
+for (nm in c("users", "survey")) {
+  if (exists(nm) && "aid" %in% names(get(nm)) && anyDuplicated(get(nm)$aid)) {
+    .pf_problems <- c(.pf_problems, paste(nm, "has duplicate participant IDs"))
+  }
+}
+if (isTRUE(.pf_real) && exists("data_dir")) {
+  cat("  Main transaction source: ",
+      file.path(data_dir, "konsumtionskollen", "full_data_norecats_filters_260121.dta"), "\n", sep = "")
+  cat("  Check whether Step 11 uses this same file before interpreting its classification comparison.\n")
 }
 
-# --- Deep-check sampling_frame (the object that broke the Jun run) ----------
+# Verify the columns and size of `sampling_frame` for the sampling weights.
 cat("\nsampling_frame detail (drives the sampling-IPW table):\n")
 if (!exists("sampling_frame") || !is.data.frame(sampling_frame)) {
   cat("  X  sampling_frame is absent or not a data.frame.\n")
-  cat("     The canonical loader must build it (~80k random-invitation frame).\n")
+  cat("     The project-local loader must build it from the demographics data.\n")
   .pf_problems <- c(.pf_problems, "sampling_frame absent / not a data.frame")
 } else {
   .pf_need_cols <- c("aid", "postort", "age", "gender", "randomsample")
@@ -119,22 +142,22 @@ if (!exists("sampling_frame") || !is.data.frame(sampling_frame)) {
   }
 }
 
-# --- Verdict ---------------------------------------------------------------
+# Print the final verdict on whether the checks passed or failed.
 cat("\n-------------------------------------------------------------\n")
 if (length(.pf_problems) == 0 && isTRUE(.pf_real)) {
   cat("PRE-FLIGHT: GO\n")
   cat("  All required objects present and sampling_frame looks valid.\n")
-  cat("  You may now run:  source(\"master_analysis.R\")\n")
+  cat("  From the project root, run: source(\"R/master_analysis.R\", keep.source = TRUE)\n")
 } else {
   cat("PRE-FLIGHT: NO-GO\n")
   if (!isTRUE(.pf_real))
     cat("  - Not confirmed on the real data loader (see [2/3] above).\n")
   for (p in .pf_problems) cat("  - ", p, "\n", sep = "")
-  cat("  Fix the above, then re-run source(\"05_preflight_check.R\").\n")
+  cat("  Fix the above, then re-run source(\"R/05_preflight_check.R\") from the project root.\n")
   cat("  (master_analysis.R Step 6b will STOP on a real run if sampling_frame\n")
   cat("   is missing, so do not skip this.)\n")
 }
 cat("-------------------------------------------------------------\n\n")
 
 suppressWarnings(rm(.pf_dir, .pf_src, .pf_real, .pf_required, .pf_problems,
-                    .pf_need_cols, .pf_has))
+                    .pf_columns, .pf_missing, .pf_date, .pf_need_cols, .pf_has))

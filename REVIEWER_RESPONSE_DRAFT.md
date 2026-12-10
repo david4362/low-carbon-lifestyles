@@ -39,7 +39,7 @@
 
 ## Author Actions Still Needed
 
-1. Run `82_account_coverage.R` in the TRE and review its outputs. The existing script examines reported connected-account counts, account-count balance by lifestyle/ESI, and spending-to-income restrictions, but it has not been run for this revision. Do not describe it as a validated audit of every card or household purchase.
+1. Run `R/82_account_coverage.R` in the TRE and review its outputs. The existing script examines reported connected-account counts, account-count balance by lifestyle/ESI, and spending-to-income restrictions, but it has not been run for this revision. Do not describe it as a validated audit of every card or household purchase.
 2. If available, provide an independent audit of app/account linkage and category accuracy (for example, receipt or bank-statement validation for a disclosed sample), especially for air travel paid on credit cards. Otherwise keep this as an explicit limitation.
 3. Decide whether to retain “second-tier rebound” as a brief limitation or add a carefully scoped literature paragraph; no savings/investment emissions are estimated here.
 4. Verify all numbers and wording against the final TRE run and current result exports, particularly that reported complete-case model N is 1,296 while the eligible analytical sample is 1,297.

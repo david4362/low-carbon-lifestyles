@@ -1,10 +1,8 @@
-# Interaction plot: adopter vs non-adopter lines across continuous ESI
-# For total, direct, and indirect emissions × 3 lifestyles
-#
-# Two modes:
-#   1. Microdata available (TRE / pipeline) → fits models, computes HC3 CIs,
-#      saves prediction data to interaction_plot_predictions.csv, then plots.
-#   2. No microdata but CSV exists → reads saved predictions and plots.
+# Plot predicted total, direct, and indirect emissions across environmental
+# self-identity for adopters and non-adopters. When participant data are
+# available, this script fits the interaction models, saves HC3 predictions
+# to `results/interaction_plot_predictions.csv`, and creates the figure.
+# Otherwise, it plots the saved table of predictions directly.
 
 library(ggplot2)
 library(dplyr, warn.conflicts = FALSE)
@@ -15,7 +13,8 @@ library(patchwork)
 pred_csv_path <- file.path("results", "interaction_plot_predictions.csv")
 has_microdata <- exists("selected_emissions") && exists("target_data")
 
-# Try loading from RData if not already in memory
+# Load local mock data and build variables when participant tables are not
+# already in memory.
 if (!has_microdata) {
   rdata_path <- if (file.exists("R/default_filter.RData")) "R/default_filter.RData" else "default_filter.RData"
   if (file.exists(rdata_path)) {
@@ -34,7 +33,7 @@ if (has_microdata) {
     if (file.exists(utils_path)) source(utils_path)
   }
 
-  # Build lm_data (same as interactions.R)
+  # Aggregate participant emissions and join them to the target variables.
   lm_data <- selected_emissions |>
     group_by(aid) |>
     summarise(
@@ -54,7 +53,8 @@ if (has_microdata) {
   no_flying <- append("esi * no_flying", lm_factors)
   no_meat <- append("esi * no_meat", lm_factors)
 
-  # --- Fit 9 models and extract predictions with proper HC3 CIs ---
+  # Fit the nine interaction models and compute predicted curves with HC3
+  # confidence intervals.
   model_specs <- list(
     list(dv = "total",             lifestyle = "no_car",    label_ls = "Car-free",    label_out = "Total"),
     list(dv = "direct_no_car",     lifestyle = "no_car",    label_ls = "Car-free",    label_out = "Direct"),
@@ -77,22 +77,24 @@ if (has_microdata) {
     mod <- attr(rb, "model")
     V   <- attr(rb, "vcov")
 
-    # Identify key column names
     ls_var <- paste0(spec$lifestyle, "TRUE")
     coef_names <- names(coef(mod))
     int_var <- coef_names[grepl("esi", coef_names) & grepl(":", coef_names) & grepl(ls_var, coef_names)]
     if (length(int_var) != 1) stop("Could not find unique interaction term for ", spec$lifestyle)
 
-    # Drop aliased (NA) coefficients; model matrix columns match estimable params
+    # Drop coefficients that are `NA` because of collinearity so that the
+    # parameter vector matches the covariance matrix.
     beta_all <- coef(mod)
     keep <- !is.na(beta_all)
     beta <- beta_all[keep]
 
-    # Build "typical" x-vector: model matrix column means (controls at sample averages)
+    # Hold all control variables at their sample means when computing
+    # predictions.
     X_full <- model.matrix(mod)
     x_mean <- colMeans(X_full[, keep, drop = FALSE])
 
-    # Predict absolute emissions for each group across ESI range
+    # Compute predicted emissions and confidence intervals across
+    # environmental self-identity for both groups.
     for (group in c("Non-adopter", "Low-carbon lifestyle adopter")) {
       y_vec <- numeric(length(esi_range))
       se_vec <- numeric(length(esi_range))
@@ -125,7 +127,8 @@ if (has_microdata) {
   }
   pred_df <- bind_rows(pred_all)
 
-  # Save prediction data so the plot can be regenerated without microdata
+  # Save the predicted curves so that the figure can be regenerated without
+  # participant data.
   write.csv(pred_df, pred_csv_path, row.names = FALSE)
   cat("Saved prediction data:", pred_csv_path, "\n")
 
@@ -136,13 +139,12 @@ if (has_microdata) {
   stop("No microdata and no saved prediction CSV (", pred_csv_path, "). Run in TRE first.")
 }
 
-# Factor ordering
 pred_df$lifestyle <- factor(pred_df$lifestyle, levels = c("Car-free", "Flight-free", "Meat-free"))
 pred_df$outcome   <- factor(pred_df$outcome,   levels = c("Total", "Direct", "Indirect"))
 pred_df$group     <- factor(pred_df$group,     levels = c("Low-carbon lifestyle adopter", "Non-adopter"))
 
-# --- Plot ---
-# Shared design language: adopter line in the lifestyle colour, non-adopter grey.
+# Color each adopter curve by lifestyle and draw all non-adopter curves in
+# grey.
 .life_col <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
 pred_df$fk <- factor(paste(pred_df$lifestyle, pred_df$group))
 .fk_levels <- levels(pred_df$fk)
@@ -169,7 +171,8 @@ p <- ggplot(pred_df, aes(x = esi, y = pred_t, colour = fk, fill = fk)) +
     panel.spacing = unit(0.8, "lines")
   )
 
-# Custom legend (matches Figure 2): grey = Non-adopter, lifestyle colour = Adopter
+# Draw a custom legend that pairs grey with non-adopters and the lifestyle
+# colors with adopters.
 legend_int <- ggplot() + xlim(0, 12) + ylim(0, 1) +
   annotate("segment", x = 2.0, xend = 2.6, y = 0.5, yend = 0.5,
            colour = "#888888", linewidth = 1.2) +

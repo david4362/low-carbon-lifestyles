@@ -1,14 +1,14 @@
-###############################################################################
-# S7.R — broad-category waterfall decomposition for CO2e and SEK.
-# Outputs: <output>/S7 detailed co2e.png, <output>/S7 detailed kr.png
-###############################################################################
+# Create waterfall plots by broad category for emissions and spending from
+# the tables from the category regressions. This script saves
+# `S7 detailed co2e.png` and `S7 detailed kr.png` to `output`.
 
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(stringr); library(readr)
   library(ggplot2); library(gridExtra)
 })
 
-# Simple ggplot waterfall (used here and in waterfall.R fallback path).
+# Build a vertical waterfall chart from a vector of category values and
+# labels.
 make_waterfall <- function(values, labels, title = "") {
   df <- tibble(label = labels, value = values,
                end   = cumsum(value)) |>
@@ -27,12 +27,13 @@ make_waterfall <- function(values, labels, title = "") {
     labs(x = "Category", y = "Value", title = title)
 }
 
-# Local label additions (S7-specific terms not in plot_labels).
+# Add labels for interaction terms that are specific to the S7 panels.
 s7_labels <- c(plot_labels,
                list("no_carTRUE:esi" = "Car-free",
                     "no_flyingTRUE:esi" = "Flight-free"))
 
-# Stack the regression CSV into long form ready for plotting.
+# Reshape the interaction estimates for broad categories into annual values
+# for plotting.
 prep_decomposition <- function(reg_df, broad_cats) {
   reg_df |>
     rename(category = part) |>
@@ -42,7 +43,8 @@ prep_decomposition <- function(reg_df, broad_cats) {
     mutate(est = est * 12, label = broad_labels[category])
 }
 
-# Build the panel of per-(lifestyle × interaction × esi) waterfalls.
+# Create one waterfall chart for each combination of lifestyle, interaction
+# term, and identity level.
 make_panel <- function(decomp_df) {
   pls <- list()
   for (lsv in unique(decomp_df$lifestyle_variable))

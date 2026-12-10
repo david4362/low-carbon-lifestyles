@@ -1,30 +1,30 @@
-###############################################################################
-# constants.R — single source of truth for category lists, lifestyle defs,
-# and label maps used across the pipeline.
-###############################################################################
+# Define the category lists, lifestyle mappings, labels, and default
+# thresholds that the pipeline scripts share.
 
-# Bank-deposit / savings / transfer categories that must be excluded when
-# computing "consumption" totals.
+# Exclude income, deposit, savings, and transfer categories when computing
+# total spending.
 non_cost_categories <- c(
   'income_salary.kr', 'income_financial.kr', 'income_benefits.kr',
   'income_pensions.kr', 'income_refund.kr', 'income_other.kr',
   'da_credit_.kr', 'transaction.kr', 'savings.kr', 'exclude.kr'
 )
 
-# Categories that look like inter-account transfers rather than purchases.
+# List categories that represent transfers between accounts rather than
+# purchases.
 transfer_like_categories <- c(
   'transaction.kr', 'savings.kr', 'exclude.kr',
   'transfer_to_creditcard.kr', 'da_credit_.kr'
 )
 
-# Used by the proportional re-spending benchmark and waterfall.
+# Exclude these non-purchase categories when computing the benchmark for
+# proportional re-spending and the waterfall plot.
 non_purchase_categories <- c(
   "transaction.kr", "exclude.kr", "savings.kr",
   "transfer_to_creditcard.kr", "da_credit_.kr"
 )
 
-# Lifestyle definitions: each entry maps a lifestyle indicator to the column
-# and value that defines its DIRECT (focal) emissions/spending.
+# Map each lifestyle indicator to the column and value that identify its
+# direct emissions or direct spending.
 lifestyle_focal_co2e <- list(
   no_car    = list(field = "broad_category", value = "Car_Public_co2e"),
   no_flying = list(field = "broad_category", value = "Aviation_LDT_co2e"),
@@ -38,11 +38,12 @@ lifestyle_focal_kr <- list(
 
 LIFESTYLES <- c("no_car", "no_flying", "no_meat")
 
-# Categories targeted for P99 winsorization (high-volatility / non-routine flows).
-# Keys here are CO2e suffixes; the .kr equivalents are derived in utils.R.
+# List extra categories that `01_utils.R` caps at the 99th percentile.
+# That helper derives the matching category names ending in `.kr` from these
+# `.co2e` names.
 p99_target_suffix_co2e <- c("financial_service.co2e", "transfer_to_creditcard.co2e")
 
-# Plot / output labels
+# Define display labels for plots and regression tables.
 plot_labels <- list(
   no_car    = "Car ownership",
   no_flying = "Air travel",
@@ -65,7 +66,7 @@ interaction_model_labels_kr <- c(
   "Total kr Diet",          "Direct kr Diet",          "Indirect kr Diet"
 )
 
-# Default thresholds (kept as variables so master can override).
+# Set default thresholds and dates that `master_analysis.R` can override.
 CC_SHARE_THRESHOLD_DEFAULT       <- 0.30
 UNCAT_THRESHOLD_DEFAULT          <- 0.10
 CONSECUTIVE_MONTHS_DEFAULT       <- 12
@@ -73,7 +74,8 @@ P99_QUANTILE_DEFAULT             <- 0.99
 COVID_START_DEFAULT              <- "2020-03-01"
 COVID_END_DEFAULT                <- "2021-03-01"
 
-# ---- Broad-category labels for waterfall / S7 / category_decomposition_esi --
+# Define broad categories and their labels for the waterfall and
+# decomposition plots.
 broad_cats_co2e <- c("Car_Public_co2e", "Aviation_LDT_co2e", "Food_co2e",
                      "Housing_co2e", "Other_products_co2e", "Other_services_co2e",
                      "Other_misc_co2e", "Vacation_LDT_co2e")

@@ -1,23 +1,19 @@
-###############################################################################
-# regressions.R — per-category interaction regressions for both CO2e and SEK.
-# Outputs:
-#   <output>/category regression co2e.csv
-#   <output>/category regression kr.csv
-###############################################################################
+# Fit interaction regressions for each broad and detailed category in both
+# emissions and spending. This script writes `category regression co2e.csv`
+# and `category regression kr.csv` to `output`.
 
 suppressPackageStartupMessages({
   library(dplyr); library(stringr); library(sandwich); library(lmtest); library(collapse)
 })
 
-# Reload broad-category lookups once (idempotent if already loaded by load_data.R).
+# Load the lookup tables for broad categories if they are not already in
+# memory.
 if (!exists("broad_cat"))    broad_cat    <- read.csv("broad-category.csv")
 if (!exists("broad_cat_kr")) broad_cat_kr <- read.csv("broad-category-kr.csv")
 
-###############################################################################
-# Build a list of "data generator" closures: each takes the long emissions/
-# spending table and returns it aggregated to person×month for one category
-# slice (direct, indirect, total, each broad category, each leaf category, ...).
-###############################################################################
+# Build helper functions that sum monthly emissions or spending per
+# participant for each outcome slice. The slices cover direct, indirect,
+# total, broad, and detailed categories.
 .make_data_generators <- function(broad_table, value_col,
                                   cat_field, cat_name,
                                   exclude_pattern,
@@ -61,10 +57,10 @@ if (!exists("broad_cat_kr")) broad_cat_kr <- read.csv("broad-category-kr.csv")
   gens
 }
 
-###############################################################################
-# Fit one category regression and return a tibble row(s) with HC3 robust coefs
-# plus the lh_low/lh_high/est_low/est_high columns (effect at ±1 SD ESI).
-###############################################################################
+# Fit the interaction regression for one category with HC3 standard errors.
+# The returned table also includes predicted lifestyle differences and
+# p-values at one standard deviation below and above mean environmental
+# self-identity.
 .fit_category <- function(selected_data, value_col, lifestyle, k, ctrl_vars) {
   participants <- n_distinct(selected_data$aid)
   if (participants <= 1) return(NULL)
@@ -81,7 +77,8 @@ if (!exists("broad_cat_kr")) broad_cat_kr <- read.csv("broad-category-kr.csv")
   rownames(cf) <- rb$variable
   est  <- setNames(rb$estimate, rb$variable)
 
-  # Effect at +/-1 SD of ESI for each interaction term
+  # Compute the combined effect of the lifestyle and its p-value at low and
+  # high environmental self-identity for each interaction term.
   lh <- cf[, 1:4] * 0
   names(lh) <- c("lh_low","lh_high","est_low","est_high")
   ints <- grep(":", rownames(V), value = TRUE)
@@ -105,9 +102,8 @@ if (!exists("broad_cat_kr")) broad_cat_kr <- read.csv("broad-category-kr.csv")
   )
 }
 
-###############################################################################
-# Loop over (lifestyle × category) and stack results.
-###############################################################################
+# Fit category regressions for every combination of lifestyle and category
+# and combine the results into one table.
 .run_category_regressions <- function(long_df, broad_table, value_col,
                                       focal_map, exclude_pattern) {
   ctrl_vars <- ctrl_var_names(control_data)
@@ -124,7 +120,6 @@ if (!exists("broad_cat_kr")) broad_cat_kr <- read.csv("broad-category-kr.csv")
   bind_rows(rows)
 }
 
-# ---- CO2e ----------------------------------------------------------------
 output_co2e <- .run_category_regressions(
   selected_emissions, broad_cat, "co2e",
   lifestyle_focal_co2e, exclude_pattern = "income|exclude"
@@ -132,7 +127,6 @@ output_co2e <- .run_category_regressions(
 write.csv(output_co2e, file = file.path(output, "category regression co2e.csv"))
 gc()
 
-# ---- SEK -----------------------------------------------------------------
 output_kr <- .run_category_regressions(
   selected_spending, broad_cat_kr, "kr",
   lifestyle_focal_kr, exclude_pattern = "income|exclude"

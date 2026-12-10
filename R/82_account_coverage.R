@@ -1,8 +1,5 @@
-###############################################################################
-# Connected-bank-account coverage robustness.
-# Tests whether differential account linkage could explain lifestyle or ESI
-# differences in observed emissions.
-###############################################################################
+# Test whether differences in the number of connected bank accounts alter
+# the estimated lifestyle or environmental self-identity effects.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -52,7 +49,8 @@ annual_income <- selected_incomes |>
   group_by(aid, date) |>
   summarise(income = sum(income, na.rm = TRUE), .groups = "drop") |>
   group_by(aid) |>
-  summarise(annual_income = 12 * mean(income, na.rm = TRUE), .groups = "drop") |>
+  summarise(annual_income = 12 * mean(income, na.rm = TRUE),
+            income_months_observed = n(), .groups = "drop") |>
   mutate(annual_income = if_else(is.finite(annual_income) & annual_income > 0,
                                  annual_income, NA_real_))
 
@@ -70,6 +68,17 @@ account_data <- aggregate_person_co2e(selected_emissions) |>
       annual_income > 0, observed_annual_spending / annual_income, NA_real_
     )
   )
+
+# Exclude months with missing income from the mean rather than treating them
+# as zero.
+income_months <- account_data$income_months_observed
+income_months[is.na(income_months)] <- 0L
+income_months_summary <- as.data.frame(table(income_months),
+                                       responseName = "participants")
+names(income_months_summary)[1] <- "income_months_observed"
+write.csv(income_months_summary,
+          file.path(output, "account_coverage_income_months.csv"),
+          row.names = FALSE)
 
 account_descriptives <- bind_rows(lapply(LIFESTYLES, function(lifestyle) {
   account_data |>
@@ -91,20 +100,42 @@ write.csv(account_descriptives,
           file.path(output, "account_coverage_descriptives.csv"),
           row.names = FALSE)
 
-account_balance <- bind_rows(lapply(LIFESTYLES, function(lifestyle) {
+balance_fits <- lapply(LIFESTYLES, function(lifestyle) {
   formula <- as.formula(paste(
     "bank_accounts ~", paste(c("esi", lifestyle, ctrl_vars), collapse = " + ")
   ))
+  status <- data.frame(
+    section = "balance", model_family = "balance", lifestyle = lifestyle,
+    outcome = "bank_accounts", specification = "Covariate-adjusted balance",
+    n_input = nrow(account_data),
+    n_complete = sum(complete.cases(account_data[, all.vars(formula), drop = FALSE])),
+    model_n = NA_integer_, status = "ok", detail = ""
+  )
   robust <- tryCatch(fit_robust(formula, account_data, glance = TRUE),
-                     error = function(e) NULL)
-  if (is.null(robust)) return(tibble())
-  robust |>
+                     error = identity)
+  if (inherits(robust, "error")) {
+    status$status <- "failed"
+    status$detail <- conditionMessage(robust)
+    return(list(rows = tibble(), status = status))
+  }
+  rows <- robust |>
     filter(variable %in% c("esi", paste0(lifestyle, "TRUE"))) |>
     transmute(
       lifestyle, variable, estimate, stderr, t, p,
       N = model_n
     )
-}))
+  status$model_n <- unique(robust$model_n)[1]
+  missing_terms <- setdiff(c("esi", paste0(lifestyle, "TRUE")), rows$variable)
+  if (length(missing_terms) > 0) {
+    status$status <- "incomplete"
+    status$detail <- paste("Missing terms:", paste(missing_terms, collapse = ", "))
+  } else if (any(!is.finite(rows$estimate) | !is.finite(rows$stderr) | !is.finite(rows$p))) {
+    status$status <- "incomplete"
+    status$detail <- "A requested coefficient or its inference is not finite."
+  }
+  list(rows = rows, status = status)
+})
+account_balance <- bind_rows(lapply(balance_fits, `[[`, "rows"))
 write.csv(account_balance, file.path(output, "account_coverage_balance.csv"),
           row.names = FALSE)
 
@@ -123,19 +154,37 @@ fit_coverage_spec <- function(data, outcome, lifestyle, family,
   model_data <- data |>
     filter(if_all(all_of(required), ~ !is.na(.))) |>
     droplevels()
-  if (nrow(model_data) < 30) return(tibble())
+  status <- data.frame(
+    section = "coverage", model_family = family, lifestyle = lifestyle,
+    outcome = outcome, specification = specification,
+    n_input = nrow(data), n_complete = nrow(model_data),
+    model_n = NA_integer_, status = "ok", detail = ""
+  )
+  if (nrow(model_data) < 30) {
+    status$status <- "skipped"
+    status$detail <- "Fewer than 30 complete cases."
+    return(list(rows = tibble(), status = status))
+  }
   if (identical(account_term, "account_group") &&
-      nlevels(model_data$account_group) < 2) return(tibble())
+      nlevels(model_data$account_group) < 2) {
+    status$status <- "skipped"
+    status$detail <- "Fewer than two connected-account groups."
+    return(list(rows = tibble(), status = status))
+  }
 
   robust <- tryCatch(
     fit_robust(coverage_formula(outcome, lifestyle, family, account_term),
                model_data, glance = TRUE),
-    error = function(e) NULL
+    error = identity
   )
-  if (is.null(robust)) return(tibble())
-  key_terms <- c("esi", paste0(lifestyle, "TRUE"),
-                 paste0("esi:", lifestyle, "TRUE"))
-  robust |>
+  if (inherits(robust, "error")) {
+    status$status <- "failed"
+    status$detail <- conditionMessage(robust)
+    return(list(rows = tibble(), status = status))
+  }
+  key_terms <- c("esi", paste0(lifestyle, "TRUE"))
+  if (family == "interaction") key_terms <- c(key_terms, paste0("esi:", lifestyle, "TRUE"))
+  rows <- robust |>
     filter(variable %in% key_terms) |>
     transmute(
       model_family = family,
@@ -148,9 +197,19 @@ fit_coverage_spec <- function(data, outcome, lifestyle, family,
       conf.low = estimate - 1.96 * stderr,
       conf.high = estimate + 1.96 * stderr
     )
+  status$model_n <- unique(robust$model_n)[1]
+  missing_terms <- setdiff(key_terms, rows$variable)
+  if (length(missing_terms) > 0) {
+    status$status <- "incomplete"
+    status$detail <- paste("Missing terms:", paste(missing_terms, collapse = ", "))
+  } else if (any(!is.finite(rows$estimate) | !is.finite(rows$stderr) | !is.finite(rows$p))) {
+    status$status <- "incomplete"
+    status$detail <- "A requested coefficient or its inference is not finite."
+  }
+  list(rows = rows, status = status)
 }
 
-coverage_rows <- list()
+coverage_fits <- list()
 for (family in c("additive", "interaction")) {
   for (lifestyle in LIFESTYLES) {
     for (outcome_type in c("total", "direct", "indirect")) {
@@ -159,26 +218,26 @@ for (family in c("additive", "interaction")) {
       complete_data <- account_data |>
         filter(!is.na(bank_accounts))
 
-      coverage_rows[[length(coverage_rows) + 1L]] <- fit_coverage_spec(
+      coverage_fits[[length(coverage_fits) + 1L]] <- fit_coverage_spec(
         complete_data, outcome, lifestyle, family, "Reference (account-observed sample)"
       )
-      coverage_rows[[length(coverage_rows) + 1L]] <- fit_coverage_spec(
+      coverage_fits[[length(coverage_fits) + 1L]] <- fit_coverage_spec(
         complete_data, outcome, lifestyle, family, "+ connected accounts (linear)",
         "bank_accounts"
       )
-      coverage_rows[[length(coverage_rows) + 1L]] <- fit_coverage_spec(
+      coverage_fits[[length(coverage_fits) + 1L]] <- fit_coverage_spec(
         complete_data, outcome, lifestyle, family, "+ connected-account fixed effects",
         "account_group"
       )
 
       for (group in levels(account_lookup$account_group)) {
-        coverage_rows[[length(coverage_rows) + 1L]] <- fit_coverage_spec(
+        coverage_fits[[length(coverage_fits) + 1L]] <- fit_coverage_spec(
           filter(complete_data, account_group == group),
           outcome, lifestyle, family, paste0("Account stratum: ", group)
         )
       }
       for (bounds in list(c(0.50, 1.50), c(0.25, 2.00))) {
-        coverage_rows[[length(coverage_rows) + 1L]] <- fit_coverage_spec(
+        coverage_fits[[length(coverage_fits) + 1L]] <- fit_coverage_spec(
           filter(complete_data,
                  spending_income_ratio >= bounds[[1]],
                  spending_income_ratio <= bounds[[2]]),
@@ -191,7 +250,14 @@ for (family in c("additive", "interaction")) {
   }
 }
 
-account_robustness <- bind_rows(coverage_rows)
+account_model_status <- do.call(rbind, c(lapply(balance_fits, `[[`, "status"),
+                                         lapply(coverage_fits, `[[`, "status")))
+write.csv(account_model_status,
+          file.path(output, "account_coverage_model_status.csv"), row.names = FALSE)
+account_robustness <- bind_rows(lapply(coverage_fits, `[[`, "rows"))
+if (nrow(account_robustness) == 0) {
+  stop("No account-coverage models produced coefficients; see account_coverage_model_status.csv.")
+}
 reference_estimates <- account_robustness |>
   filter(specification == "Reference (account-observed sample)") |>
   select(model_family, lifestyle, outcome, variable,
@@ -218,3 +284,10 @@ cat(sprintf(
   median(account_data$bank_accounts, na.rm = TRUE)
 ))
 cat("  Saved: account_coverage_descriptives.csv, account_coverage_balance.csv, account_coverage_robustness.csv\n")
+cat("  Saved: account_coverage_income_months.csv, account_coverage_model_status.csv\n")
+if (any(account_model_status$status == "skipped")) {
+  warning("Some account-coverage specifications were skipped; see account_coverage_model_status.csv.")
+}
+if (any(account_model_status$status %in% c("failed", "incomplete"))) {
+  stop("Account-coverage specifications failed or lack coefficients; see account_coverage_model_status.csv.")
+}

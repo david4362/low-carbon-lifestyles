@@ -1,23 +1,22 @@
-###############################################################################
-# interactions.R — fit the headline ESI + lifestyle additive models AND the
-#   ESI × lifestyle interaction models, writing
-#   "additive regressions {co2e,kr}.{csv,txt}" and
-#   "interaction regressions {co2e,kr}.{csv,txt}" + per-model PNGs.
-###############################################################################
+# Fit the main additive models and the interaction models for emissions and
+# spending. This script writes regression tables, marginal effects, and
+# interaction plots to `output`.
 
 suppressPackageStartupMessages({
   library(dplyr); library(ggplot2); library(jtools); library(interactions)
   library(stargazer); library(broom); library(sandwich); library(lmtest)
 })
 
-# Person-level outcomes joined to controls/ESI/lifestyle indicators.
+# Aggregate emissions and spending per participant and join them to the
+# control and lifestyle variables.
 lm_data    <- aggregate_person_co2e(selected_emissions) |> left_join(target_data, by = "aid")
 lm_data_kr <- aggregate_person_kr(selected_spending,  drop_non_cost = TRUE) |>
               left_join(target_data, by = "aid")
 
 ctrl_vars <- ctrl_var_names(control_data)
 
-# --- Interaction plot helper ----------------------------------------------
+# Plot predicted outcomes across environmental self-identity for adopters and
+# non-adopters.
 m       <- mean(lm_data$esi, na.rm = TRUE)
 s       <- sd(  lm_data$esi, na.rm = TRUE)
 min_esi <- min( lm_data$esi, na.rm = TRUE)
@@ -49,13 +48,14 @@ inter_plot <- function(lifestyle, type, model, value) {
     scale_linetype_manual(values = c("solid","dashed","dotted"))
 }
 
-# --- Fit + plot all 9 models per outcome ---------------------------------
+# Fit all nine interaction models for one outcome unit and save each
+# interaction plot.
 .run_and_plot <- function(person_df, value) {
   res <- run_interaction_models(person_df, ctrl_vars, value = value)
   for (i in seq_along(res$models)) {
     label    <- names(res$models)[i]
     parts    <- strsplit(label, " ")[[1]]
-    type_lc  <- tolower(parts[[1]])                  # total / direct / indirect
+    type_lc  <- tolower(parts[[1]])
     lifestyle <- LIFESTYLES[ceiling(i / 3)]
     p <- inter_plot(lifestyle, type_lc, res$models[[i]], value)
     fn <- file.path(output, sprintf("%s %s %s.png", type_lc, lifestyle, value))
@@ -72,7 +72,8 @@ lm_models_kr  <- kr_res$models
 lm_models_df  <- co2e_res$df
 lm_models_kr_df <- kr_res$df
 
-# --- Stargazer + CSV outputs ---------------------------------------------
+# Write regression tables with HC3 standard errors as formatted text and CSV
+# files, and write plain summaries of each model if `stargazer` fails.
 .write_outputs <- function(models, df, value, prefix = "interaction regressions") {
   txt_path <- file.path(output, sprintf("%s %s.txt", prefix, value))
   csv_path <- file.path(output, sprintf("%s %s.csv", prefix, value))
@@ -97,24 +98,17 @@ lm_models_kr_df <- kr_res$df
 .write_outputs(lm_models,    lm_models_df,    "co2e")
 .write_outputs(lm_models_kr, lm_models_kr_df, "kr")
 
-# --- ESI-conditional marginal effects ------------------------------------
-# Adopter-vs-comparison predicted difference at low/mean/high ESI (-1/0/+1 SD),
-# i.e. the vertical gap between the two lines in the ESI interaction figure,
-# with HC3-robust SEs and p-values. These feed the manuscript abstract and the
-# Results "role of environmental motivation" numbers (predicted indirect
-# differences at high vs low ESI). Estimates are in native units (kg CO2e/year
-# or SEK/year); divide by 1000 for the tCO2e values used in the text.
+# Export predicted differences between adopters and non-adopters at low,
+# mean, and high environmental self-identity. Values are reported in kg CO2e
+# or SEK per year.
 write.csv(compute_esi_marginal_effects(co2e_res$models, lm_data,    "co2e"),
           file.path(output, "esi marginal effects co2e.csv"), row.names = FALSE)
 write.csv(compute_esi_marginal_effects(kr_res$models,   lm_data_kr, "kr"),
           file.path(output, "esi marginal effects kr.csv"),   row.names = FALSE)
 
-# --- Additive (main-effects) models: HEADLINE specification --------------
-# outcome ~ esi + lifestyle + controls (no ESI x lifestyle interaction).
-# This is the primary/headline model reported in the manuscript; the
-# interaction models above provide the stricter ESI-moderation test.
-# Fit on the same person-level data and written to
-#   "additive regressions {co2e,kr}.{csv,txt}".
+# Fit the primary additive models without an interaction between lifestyle
+# and environmental self-identity. These models use the same participant
+# tables as the interaction models and write CSV and text tables to `output`.
 add_co2e_res <- run_additive_models(lm_data,    ctrl_vars, value = "co2e")
 add_kr_res   <- run_additive_models(lm_data_kr, ctrl_vars, value = "kr")
 .write_outputs(add_co2e_res$models, add_co2e_res$df, "co2e", prefix = "additive regressions")

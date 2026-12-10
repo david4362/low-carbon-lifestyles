@@ -1,30 +1,18 @@
-###############################################################################
-# generate_synthetic_data.R
-#
-# Generates synthetic data for the Konsumtionskollen analysis pipeline.
-# This allows running the complete analysis outside the secure TRE environment.
-#
-# Usage:
-#   source("generate_synthetic_data.R")
-#
-# Creates: default_filter.RData with all required objects
-###############################################################################
+# Generate synthetic study tables so that the analysis pipeline can be tested
+# outside the TRE. Run `source("R/generate_synthetic_data.R")` to write
+# `default_filter.RData` with all required input tables.
 
 library(dplyr)
 library(tidyr)
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
-
-N_USERS <- 1500        # Target sample size
-N_MONTHS <- 42         # Months of data per user (spanning pre and post-COVID)
+# Set the sample size of the synthetic data, observation span in months, and
+# random seed.
+N_USERS <- 1500
+N_MONTHS <- 42
 SEED <- 42
 
-# ============================================================================
-# HELPER: Generate correlated Likert items
-# ============================================================================
-
+# Generate three correlated survey items on a five-point scale for
+# environmental self-identity.
 generate_esi_items <- function(n, rho = 0.6) {
   latent <- rnorm(n)
   noise_sd <- sqrt(1 - rho^2)
@@ -35,128 +23,108 @@ generate_esi_items <- function(n, rho = 0.6) {
     latent + rnorm(n, sd = noise_sd)
   )
   
-  # Scale to 1-5 Likert
   apply(items, 2, function(x) {
     x_std <- (x - mean(x)) / sd(x)
     pmax(1, pmin(5, round(3 + x_std * 0.8)))
   })
 }
 
-# ============================================================================
-# HELPER: Define category structure with spending weights and emission intensities
-# ============================================================================
-
-# All categories organized by broad category with weights (% of total spending)
-# Weights represent typical Swedish household spending patterns
-# Based on SCB household expenditure surveys
-
+# Return baseline weights for spending by broad and detailed category, modeled
+# on expenditure shares of Swedish households.
 get_category_params <- function() {
-  
-  # Weight definitions by broad category and specific categories
-  # Format: list(broad_category = list(category = weight), ...)
-  
   list(
-    # === FOCAL: Car & Public Transport (no_car) ===
     Car_Public = list(
-      fuel         = 0.050,      # Car fuel
-      car_maint    = 0.015,      # Car maintenance/repairs
-      car_rent     = 0.008,      # Car rental
-      vehicles     = 0.025,      # Vehicle purchase (amortized)
-      public_trans = 0.012,      # Public transportation
-      bus          = 0.003,      # Bus
-      taxi         = 0.005,      # Taxi
-      transport_other = 0.004,  # Other transport
-      escooter     = 0.003       # Escooter rentals
+      fuel         = 0.050,
+      car_maint    = 0.015,
+      car_rent     = 0.008,
+      vehicles     = 0.025,
+      public_trans = 0.012,
+      bus          = 0.003,
+      taxi         = 0.005,
+      transport_other = 0.004,
+      escooter     = 0.003
     ),
     
-    # === FOCAL: Aviation (no_flying) ===
     Aviation_LDT = list(
-      aviation = 0.035          # Air travel
+      aviation = 0.035
     ),
     
-    # === FOCAL: Food (no_meat) ===
     Food = list(
-      groceries   = 0.140,       # Groceries (main food spending)
-      restaurant  = 0.055,       # Restaurants
-      alcohol     = 0.012,       # Alcohol
-      bar         = 0.008,       # Bars
-      snacks      = 0.010,       # Snacks
-      tobacco     = 0.006,       # Tobacco
-      food_other  = 0.009        # Other food
+      groceries   = 0.140,
+      restaurant  = 0.055,
+      alcohol     = 0.012,
+      bar         = 0.008,
+      snacks      = 0.010,
+      tobacco     = 0.006,
+      food_other  = 0.009
     ),
     
-    # === Housing ===
     Housing = list(
-      rent               = 0.180,  # Rent
-      electricity        = 0.025,  # Electricity
-      gas                = 0.005,  # Natural gas
-      district_heating  = 0.035,  # District heating
-      solid_fuels       = 0.002,   # Wood/solid fuels
-      liquid_fuels      = 0.003,   # Heating oil
-      repair_home       = 0.015,  # Home repairs
-      repair_build      = 0.008,  # Building repairs
-      housing_other     = 0.010,  # Other housing
-      utilities_heating_other = 0.005  # Other heating utilities
+      rent               = 0.180,
+      electricity        = 0.025,
+      gas                = 0.005,
+      district_heating  = 0.035,
+      solid_fuels       = 0.002,
+      liquid_fuels      = 0.003,
+      repair_home       = 0.015,
+      repair_build      = 0.008,
+      housing_other     = 0.010,
+      utilities_heating_other = 0.005
     ),
     
-    # === Other Products ===
     Other_products = list(
-      clothing       = 0.035,     # Clothing
-      electronics   = 0.020,     # Electronics
-      furniture     = 0.018,     # Furniture
-      appliances    = 0.012,     # Home appliances
-      books         = 0.006,      # Books
-      toys          = 0.005,      # Toys
-      sports        = 0.008,      # Sports equipment
-      pets          = 0.007,      # Pet supplies
-      agriculture   = 0.003,      # Agricultural products
-      pharmacy      = 0.008,      # Pharmacy
-      glasses_lenses = 0.004,     # Glasses/lenses
-      jewelry       = 0.004,      # Jewelry
-      shopping_other = 0.010,     # Other shopping
-      home_garden_other = 0.006   # Home/garden
+      clothing       = 0.035,
+      electronics   = 0.020,
+      furniture     = 0.018,
+      appliances    = 0.012,
+      books         = 0.006,
+      toys          = 0.005,
+      sports        = 0.008,
+      pets          = 0.007,
+      agriculture   = 0.003,
+      pharmacy      = 0.008,
+      glasses_lenses = 0.004,
+      jewelry       = 0.004,
+      shopping_other = 0.010,
+      home_garden_other = 0.006
     ),
     
-    # === Other Services ===
     Other_services = list(
-      beauty         = 0.010,    # Beauty services
-      culture        = 0.015,    # Cultural activities
-      health         = 0.008,    # Health services
-      health_care    = 0.006,    # Healthcare
-      health_other   = 0.004,    # Other health
-      insurance      = 0.020,     # Insurance
-      financial_service = 0.008, # Financial services
-      internet_tele  = 0.012,    # Internet/telecom
-      leisure_other  = 0.008,    # Other leisure
-      repair_rent    = 0.005,    # Repair services
-      services       = 0.010,    # General services
-      sports         = 0.007      # Sports services
+      beauty         = 0.010,
+      culture        = 0.015,
+      health         = 0.008,
+      health_care    = 0.006,
+      health_other   = 0.004,
+      insurance      = 0.020,
+      financial_service = 0.008,
+      internet_tele  = 0.012,
+      leisure_other  = 0.008,
+      repair_rent    = 0.005,
+      services       = 0.010,
+      sports         = 0.007
     ),
     
-    # === Vacation & Long-distance Travel ===
     Vacation_LDT = list(
-      ferry     = 0.004,    # Ferry
-      train_bus = 0.008,    # Train/long-distance bus
-      travel    = 0.015     # Other travel
+      ferry     = 0.004,
+      train_bus = 0.008,
+      travel    = 0.015
     ),
     
-    # === Other Misc ===
     Other_misc = list(
-      uncategorized      = 0.050,  # Uncategorized transactions
-      transaction       = 0.030,  # General transactions
-      cash              = 0.015,  # Cash withdrawals
-      outlay            = 0.010,  # Outlays
-      transfer_to_creditcard = 0.025  # Credit card transfers
+      uncategorized      = 0.050,
+      transaction       = 0.030,
+      cash              = 0.015,
+      outlay            = 0.010,
+      transfer_to_creditcard = 0.025
     )
   )
 }
 
-# Emission intensities (kg CO2e per SEK) by category
-# Based on Swedish environmental agency (Naturvårdsverket) and research
+# Return approximate emission intensities in kg CO2e per SEK for each
+# spending category.
 get_emission_intensities <- function() {
   list(
-    # Transport (high emissions)
-    fuel         = 0.0029,     # Petrol/diesel
+    fuel         = 0.0029,
     car_maint    = 0.0015,
     car_rent     = 0.0020,
     vehicles     = 0.0015,
@@ -165,13 +133,12 @@ get_emission_intensities <- function() {
     taxi         = 0.0020,
     transport_other = 0.0015,
     escooter     = 0.0008,
-    aviation     = 0.0014,     # High-emission air travel
+    aviation     = 0.0014,
     ferry        = 0.0008,
     train_bus    = 0.0003,
     travel       = 0.0010,
     
-    # Food (medium-high emissions)
-    groceries   = 0.0012,     # Varies by diet
+    groceries   = 0.0012,
     restaurant   = 0.0010,
     alcohol      = 0.0008,
     bar          = 0.0008,
@@ -179,9 +146,8 @@ get_emission_intensities <- function() {
     tobacco      = 0.0020,
     food_other   = 0.0008,
     
-    # Housing (medium emissions)
     rent         = 0.0002,
-    electricity  = 0.0003,     # Swedish grid (low carbon)
+    electricity  = 0.0003,
     gas          = 0.0020,
     district_heating = 0.0004,
     solid_fuels  = 0.0010,
@@ -191,7 +157,6 @@ get_emission_intensities <- function() {
     housing_other = 0.0008,
     utilities_heating_other = 0.0005,
     
-    # Other products (medium emissions)
     clothing     = 0.0018,
     electronics  = 0.0008,
     furniture    = 0.0010,
@@ -207,7 +172,6 @@ get_emission_intensities <- function() {
     shopping_other = 0.0010,
     home_garden_other = 0.0010,
     
-    # Other services (low-medium emissions)
     beauty       = 0.0006,
     culture      = 0.0005,
     health       = 0.0005,
@@ -221,27 +185,19 @@ get_emission_intensities <- function() {
     services     = 0.0005,
     sports       = 0.0005,
     
-    # Misc (zero/low emissions - transfers)
     uncategorized = 0.0003,
     transaction  = 0.0,
     cash         = 0.0,
     outlay       = 0.0,
     transfer_to_creditcard = 0.0,
     
-    # Savings/excluded (zero)
     savings      = 0.0,
     exclude      = 0.0
   )
 }
 
-# ============================================================================
-# MAIN
-# ============================================================================
-
 set.seed(SEED)
 cat("Generating synthetic data for Konsumtionskollen pipeline...\n\n")
-
-# --- Users ------------------------------------------------------------------
 
 cat("  Creating users (N =", N_USERS, ")...\n")
 
@@ -250,7 +206,6 @@ ages <- sample(18:80, N_USERS, replace = TRUE)
 sexes <- sample(c("male", "female"), N_USERS, replace = TRUE)
 randomsample <- rbinom(N_USERS, 1, 0.8)
 
-# Education (SUN codes)
 edu_codes <- sample(c(100, 200, 300, 400, 500, 600, 999), N_USERS, 
                     replace = TRUE, prob = c(0.1, 0.2, 0.15, 0.1, 0.3, 0.1, 0.05))
 
@@ -348,11 +303,9 @@ users$Sun2020Niva <- edu_codes
 users$randomsample <- randomsample
 users$pop_density <- pop_density
 
-# Convert column names from colon (:) to dot (.) notation for compatibility
-# The pipeline expects profile.hometype not profile:hometype
+# Replace colons with dots in column names in `users` to match the naming
+# convention that the pipeline requires.
 names(users) <- gsub(":", ".", names(users))
-
-# --- Survey -----------------------------------------------------------------
 
 cat("  Creating survey...\n")
 
@@ -364,8 +317,6 @@ survey <- tibble(
   array3_9 = esi_items[, 2],
   array3_11 = esi_items[, 3]
 )
-
-# --- Monthly Incomes --------------------------------------------------------
 
 cat("  Creating monthly incomes...\n")
 
@@ -379,38 +330,33 @@ monthly_incomes <- tibble(
   income = rep(base_income, each = N_MONTHS) * runif(N_USERS * N_MONTHS, 0.9, 1.1)
 )
 
-# --- Transactions -----------------------------------------------------------
-# Generate in wide format (one row per user-month)
-# Uses realistic category weights and emission intensities
-
+# Generate monthly transactions in wide format with one row for each
+# participant and month.
 cat("  Creating transactions (with all categories)...\n")
 
-# Lifestyle indicators
 no_car <- n_cars == 0
 no_flying <- runif(N_USERS) < 0.15
-if (all(no_flying)) no_flying[1] <- FALSE  # guarantee >=1 flyer => aviation always present
+# Ensure that at least one synthetic participant flies so that aviation
+# spending is present.
+if (all(no_flying)) no_flying[1] <- FALSE
 no_meat <- diets != "mixed"
 
-# Get category parameters
 cat_params <- get_category_params()
 emission_intensities <- get_emission_intensities()
 
-# Flatten the nested params into one named base-weight vector. unlist() prefixes
-# names with the broad category ("Car_Public.fuel"), so strip that to recover the
-# transaction-level category name. ("sports" is listed under two broad
-# categories; keep the first definition so the names stay unique.)
+# Flatten the nested weights for spending and strip the broad-category
+# prefixes. Drop the duplicate `sports` entry so that every category name
+# stays unique.
 base_weights_vec <- unlist(cat_params, recursive = TRUE)
 names(base_weights_vec) <- sub(".*\\.", "", names(base_weights_vec))
 base_weights_vec <- base_weights_vec[!duplicated(names(base_weights_vec))]
 all_cats <- names(base_weights_vec)
 
-# Build user-specific weight matrix (one column per category), then apply the
-# lifestyle adjustments below.
+# Build a matrix of spending weights by category for each participant and
+# adjust the weights by lifestyle and housing type.
 user_weights <- matrix(rep(base_weights_vec, each = N_USERS),
                        nrow = N_USERS, dimnames = list(NULL, all_cats))
 
-# Apply lifestyle adjustments
-# no_car: reduce car-related spending, increase public transport
 user_weights[, "fuel"] <- ifelse(no_car, 0.002, user_weights[, "fuel"])
 user_weights[, "car_maint"] <- ifelse(no_car, 0.003, user_weights[, "car_maint"])
 user_weights[, "car_rent"] <- ifelse(no_car, 0.001, user_weights[, "car_rent"])
@@ -418,28 +364,22 @@ user_weights[, "vehicles"] <- ifelse(no_car, 0.002, user_weights[, "vehicles"])
 user_weights[, "public_trans"] <- ifelse(no_car, 0.020, user_weights[, "public_trans"])
 user_weights[, "taxi"] <- ifelse(no_car, 0.008, user_weights[, "taxi"])
 
-# no_flying: zero aviation (the analysis flags no_flying as *exactly* zero
-# aviation emissions); the kr override below also enforces this on the output.
 user_weights[, "aviation"] <- ifelse(no_flying, 0, user_weights[, "aviation"])
 user_weights[, "ferry"] <- ifelse(no_flying, 0.006, user_weights[, "ferry"])
 user_weights[, "travel"] <- ifelse(no_flying, 0.010, user_weights[, "travel"])
 
-# no_meat: reduce food categories (especially groceries, meat is implicit)
 user_weights[, "groceries"] <- ifelse(no_meat, 0.120, user_weights[, "groceries"])
 user_weights[, "restaurant"] <- ifelse(no_meat, 0.045, user_weights[, "restaurant"])
 user_weights[, "alcohol"] <- ifelse(no_meat, 0.008, user_weights[, "alcohol"])
 
-# Renters vs owners (affects housing spending patterns)
 is_renter <- hometypes == "Lägenhet"
 user_weights[, "rent"] <- ifelse(is_renter, 0.220, 0.120)
 user_weights[, "repair_home"] <- ifelse(is_renter, 0.005, 0.025)
 user_weights[, "repair_build"] <- ifelse(is_renter, 0.003, 0.015)
 
-# Normalize weights to sum to 1
 row_sums <- rowSums(user_weights)
 user_weights <- user_weights / row_sums
 
-# Create transaction data frame
 n_rows <- N_USERS * N_MONTHS
 
 transactions <- tibble(
@@ -447,56 +387,44 @@ transactions <- tibble(
   date = rep(seq(as.Date("2018-01-01"), by = "month", length.out = N_MONTHS), N_USERS)
 )
 
-# Monthly spending total (discretionary spending ratio varies by income)
 spend_ratio <- runif(N_USERS, 0.55, 0.80)
 monthly_total <- rep(base_income * spend_ratio, each = N_MONTHS) * runif(n_rows, 0.85, 1.15)
 
-# Generate spending for each category
 for (cat_name in all_cats) {
-  # Get weights for this category (expanded to all months)
   user_wts <- rep(user_weights[, cat_name], each = N_MONTHS)
-  
-  # Calculate spending with variation
   kr_vals <- monthly_total * user_wts * runif(n_rows, 0.7, 1.3)
   
-  # Aviation defines the no_flying lifestyle, which the analysis treats as
-  # *exactly zero* aviation emissions. Force designated non-flyers to zero, and
-  # guarantee flyers a positive amount, so the synthetic data always contains
-  # some aviation transactions and no_flying stays a meaningful (~15%) group.
+  # Set aviation spending to zero for non-flyers and to a positive minimum for
+  # flyers because the pipeline defines `no_flying` as zero aviation emissions.
   if (cat_name == "aviation") {
     flyer <- rep(!no_flying, each = N_MONTHS)
     kr_vals[!flyer] <- 0
     kr_vals[flyer]  <- pmax(kr_vals[flyer], monthly_total[flyer] * 0.005)
   }
   
-  # Non-car owners: minimal fuel/car spending
   if (cat_name %in% c("fuel", "car_maint", "car_rent", "vehicles")) {
     no_car_expanded <- rep(no_car, each = N_MONTHS)
     kr_vals[no_car_expanded] <- kr_vals[no_car_expanded] * 0.15
   }
   
-  # Add to transactions
   transactions[[paste0(cat_name, ".kr")]] <- kr_vals
   
-  # Calculate emissions with category-specific intensity
   intensity <- emission_intensities[[cat_name]]
-  if (is.null(intensity)) intensity <- 0.0005  # default
+  if (is.null(intensity)) intensity <- 0.0005
   
   transactions[[paste0(cat_name, ".co2e")]] <- kr_vals * intensity * runif(n_rows, 0.8, 1.2)
 }
 
-# Add savings and exclude columns (transfers, not spending)
+# Add transfer, charity, and income columns that the pipeline requires in
+# transaction tables.
 transactions$savings.kr <- monthly_total * runif(n_rows, 0.02, 0.08)
 transactions$savings.co2e <- 0
 transactions$exclude.kr <- 0
 transactions$exclude.co2e <- 0
 
-# Add charity (small but non-zero)
 transactions$charity.kr <- monthly_total * runif(n_rows, 0.005, 0.02)
 transactions$charity.co2e <- transactions$charity.kr * 0.0003
 
-# Add income categories (as negative values / refunds in spending data)
-# These are typically excluded from consumption totals
 transactions$income_salary.kr <- 0
 transactions$income_salary.co2e <- 0
 transactions$income_financial.kr <- 0
@@ -509,8 +437,6 @@ transactions$income_refund.kr <- 0
 transactions$income_refund.co2e <- 0
 transactions$income_other.kr <- 0
 transactions$income_other.co2e <- 0
-
-# --- Sampling Frame ---------------------------------------------------------
 
 cat("  Creating sampling frame...\n")
 
@@ -526,8 +452,6 @@ sampling_frame <- tibble(
   efid = c(aids, sprintf("frame_%06d", seq_len(frame_n - N_USERS)))
 )
 
-# --- Save -------------------------------------------------------------------
-
 OUTPUT_FILE <- if (exists("OUTPUT_FILE")) OUTPUT_FILE else "default_filter.RData"
 cat(sprintf("\nSaving to %s...\n", OUTPUT_FILE))
 
@@ -542,4 +466,4 @@ cat(sprintf("  survey: %d x %d\n", nrow(survey), ncol(survey)))
 cat(sprintf("  monthly_incomes: %d x %d\n", nrow(monthly_incomes), ncol(monthly_incomes)))
 cat(sprintf("  sampling_frame: %d x %d\n", nrow(sampling_frame), ncol(sampling_frame)))
 cat("\nTo run the pipeline:\n")
-cat('  source("master_analysis.R")\n')
+cat('  source("R/master_analysis.R")\n')

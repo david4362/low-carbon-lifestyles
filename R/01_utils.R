@@ -1,6 +1,5 @@
-###############################################################################
-# utils.R — reusable helpers. All logic that appeared >1 time in the pipeline.
-###############################################################################
+# Define shared helper functions for data aggregation, capping, filtering,
+# variable construction, and regression modeling.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -12,27 +11,22 @@ suppressPackageStartupMessages({
   library(collapse)
 })
 
-# ---------------------------------------------------------------------------
-# Source a script from R/ (TRE layout) or current directory transparently.
-# Resolves against the remembered absolute code dir first, so it keeps working
-# even if a sourced script (e.g. the data loader) changes the working dir.
-# ---------------------------------------------------------------------------
+# Source a pipeline script from the stored directory of the project, `R/`, or
+# the current working directory. Checking the stored directory first keeps
+# sourcing reliable even after another script changes the working directory.
 source_R <- function(script) {
   base <- getOption("konsumtion.code_dir", NULL)
   candidates <- character(0)
   if (!is.null(base) && nzchar(base)) {
-    candidates <- c(file.path(base, script), file.path(base, "R", script))
+    candidates <- c(file.path(base, "R", script), file.path(base, script))
   }
-  candidates <- c(candidates, script, file.path("R", script))
+  candidates <- c(candidates, file.path("R", script), script)
   for (p in candidates) if (file.exists(p)) { source(p, keep.source = TRUE); return(invisible()) }
   stop(sprintf("Could not find %s in code dir, R/, or current directory", script))
 }
 
-# ---------------------------------------------------------------------------
-# Person-level direct/indirect emissions or spending for the three lifestyles.
-# Replaces ~10 hand-written `group_by(aid) |> summarise(direct_no_car = ...)`
-# blocks scattered across interactions.R, master_analysis.R, deferred_*, etc.
-# ---------------------------------------------------------------------------
+# Compute total, direct, and indirect emissions or spending for each
+# participant across all three lifestyles.
 aggregate_person_co2e <- function(emissions) {
   emissions |>
     fgroup_by(aid) |>
@@ -64,16 +58,15 @@ aggregate_person_kr <- function(spending, drop_non_cost = TRUE) {
     )
 }
 
-# ---------------------------------------------------------------------------
-# Annual person×category P99 winsorization (scales daily values down so the
-# annual person-total equals the P99 cap). Works for emissions or spending.
-# ---------------------------------------------------------------------------
+# Cap annual totals for each participant and target category at the specified
+# percentile. Values for participants who exceed the cap are scaled down
+# proportionally so that each annual total equals the cap.
 winsorize_p99 <- function(df, value_col, target_categories, q = P99_QUANTILE_DEFAULT) {
   target_categories <- intersect(target_categories, unique(df$category))
   if (length(target_categories) == 0) return(list(data = df, thresholds = tibble(), n_capped = 0))
 
-  # Avoid rlang !! unquoting (not supported by collapse's NSE);
-  # use a temporary standardized column instead.
+  # Copy the target column to a fixed temporary name because `collapse` does
+  # not evaluate dynamic column names here.
   df_tmp <- df
   df_tmp[[".__val__"]] <- df_tmp[[value_col]]
 
@@ -101,7 +94,8 @@ winsorize_p99 <- function(df, value_col, target_categories, q = P99_QUANTILE_DEF
   list(data = df, thresholds = thresholds, n_capped = nrow(scale_factors))
 }
 
-# Convenience: apply both co2e and kr P99 caps as in master_analysis.R.
+# Cap `_other` categories and the extra target categories at the 99th
+# percentile for both emissions and spending.
 apply_p99_caps <- function(emissions, spending, output_dir = NULL) {
   cats_co2e <- intersect(
     c(grep("_other\\.co2e$", unique(emissions$category), value = TRUE),
@@ -128,10 +122,8 @@ apply_p99_caps <- function(emissions, spending, output_dir = NULL) {
   )
 }
 
-# ---------------------------------------------------------------------------
-# Credit-card-share exclusion: returns the set of aids whose
-# transfer_to_creditcard share of consumption exceeds the threshold.
-# ---------------------------------------------------------------------------
+# Return the participant IDs whose spending on transfers to credit cards
+# exceeds the allowed share of total consumption.
 compute_cc_excluded_aids <- function(monthly_spending, aids, months,
                                      threshold = CC_SHARE_THRESHOLD_DEFAULT) {
   monthly_spending |>
@@ -153,10 +145,8 @@ compute_cc_excluded_aids <- function(monthly_spending, aids, months,
     pull(aid)
 }
 
-# ---------------------------------------------------------------------------
-# Rolling-12-month uncategorized-share month selection (the logic that lives
-# in filter_data.R AND was duplicated in two robustness sections of master).
-# ---------------------------------------------------------------------------
+# Select the latest consecutive window of months for each participant whose
+# combined share of uncategorized spending is at or below the threshold.
 select_uncat_months <- function(monthly_spending,
                                 threshold      = UNCAT_THRESHOLD_DEFAULT,
                                 window         = CONSECUTIVE_MONTHS_DEFAULT,
@@ -185,10 +175,9 @@ select_uncat_months <- function(monthly_spending,
     ungroup()
 }
 
-# ---------------------------------------------------------------------------
-# Robust regression: fit lm with optional weights, return tibble of HC3 robust
-# coefficients with standardised column names. Optionally include glance stats.
-# ---------------------------------------------------------------------------
+# Fit a linear regression with optional weights and return a table of
+# coefficients with HC3 standard errors. Set `glance = TRUE` to add
+# goodness-of-fit statistics and the sample size.
 fit_robust <- function(formula, data, weights = NULL, glance = FALSE) {
   call_args <- list(formula = formula, data = data)
   if (!is.null(weights)) call_args$weights <- weights
@@ -210,15 +199,16 @@ fit_robust <- function(formula, data, weights = NULL, glance = FALSE) {
   out
 }
 
-# Standard interaction-model formula used everywhere:
-#   outcome ~ esi * lifestyle + ctrl_vars
+# Build the formula for the interaction regressions with environmental
+# self-identity, the lifestyle indicator, their interaction, and all control
+# variables.
 make_interaction_formula <- function(outcome, lifestyle, ctrl_vars) {
   rhs <- paste(c(paste("esi *", lifestyle), ctrl_vars), collapse = " + ")
   as.formula(paste(outcome, "~", rhs))
 }
 
-# Additive (main-effects) formula — the headline specification:
-#   outcome ~ esi + lifestyle + ctrl_vars   (no ESI x lifestyle interaction)
+# Build the formula for the additive regressions with environmental
+# self-identity, the lifestyle indicator, and all control variables.
 make_additive_formula <- function(outcome, lifestyle, ctrl_vars) {
   rhs <- paste(c("esi", lifestyle, ctrl_vars), collapse = " + ")
   as.formula(paste(outcome, "~", rhs))
@@ -228,11 +218,8 @@ ctrl_var_names <- function(control_data) {
   setdiff(names(control_data), "aid")
 }
 
-# ---------------------------------------------------------------------------
-# Build control_data + ESI for an arbitrary subset of aids. Used both for the
-# main analysis and for the green-sample replication. Replaces ~120 lines of
-# duplicated logic in stat_vars.R + master_analysis.R Step 12.
-# ---------------------------------------------------------------------------
+# Define helper functions that assign age groups and reference levels for
+# control variables.
 .age_group_table <- function() {
   bind_rows(
     tibble(age = 0:17,    age_group = "<18"),
@@ -250,10 +237,9 @@ ctrl_var_names <- function(control_data) {
 }
 
 build_control_data <- function(users, monthly_incomes, months, aids) {
-  # Mean monthly income over the person's selected months. Using the mean
-  # rather than the sum makes the control invariant to window length, so the
-  # same definition is appropriate in robustness branches that vary the
-  # window (e.g. the extended-window deferred-consumption tests).
+  # Average each participant's monthly income across the selected months.
+  # Using the monthly mean rather than the sum keeps this control comparable
+  # across analyses that use different window lengths.
   income_levels <- monthly_incomes |>
     filter(aid %in% aids) |>
     semi_join(months, by = c("aid", "date")) |>
@@ -305,10 +291,10 @@ build_control_data <- function(users, monthly_incomes, months, aids) {
     )
 }
 
-# Build ESI scores (factor analysis on 3 survey items; standardised).
-# Also retains `items` (raw item frame) and `score_mean`/`score_sd` so that
-# scores from any other sample can be projected onto this factor solution
-# via `project_esi()` (used for the green-sample replication).
+# Estimate standardized scores for environmental self-identity from three
+# survey items using factor analysis. The returned list also stores the raw
+# items, mean, and standard deviation so that `project_esi` can score other
+# samples on this scale.
 build_esi <- function(survey, aids) {
   s     <- filter(survey, aid %in% aids) |> select(aid, array3_8, array3_9, array3_11)
   items <- s |> select(-aid)
@@ -323,11 +309,9 @@ build_esi <- function(survey, aids) {
   )
 }
 
-# Project a different sample's survey items onto an existing ESI factor
-# solution (`main_esi` is the list returned by `build_esi()` on the main
-# analytical sample). Returns a tibble of (aid, esi) on the same scale as
-# the main-sample ESI: i.e. standardised using main-sample factor-score
-# mean and SD, NOT re-standardised within the projected sample.
+# Score another sample on the factor solution stored in `main_esi`.
+# This function standardizes the projected scores with the main sample's mean
+# and standard deviation rather than re-standardizing within the new sample.
 project_esi <- function(survey, aids, main_esi) {
   s <- filter(survey, aid %in% aids) |> select(aid, array3_8, array3_9, array3_11)
   raw_scores <- predict(main_esi$fa,
@@ -339,7 +323,8 @@ project_esi <- function(survey, aids, main_esi) {
   )
 }
 
-# Build target_data = lifestyle indicators + esi + control_data.
+# Combine lifestyle indicators, environmental self-identity scores, and
+# control variables into one table per participant.
 build_target_data <- function(users, emissions, esi_tbl, control_data) {
   non_flying <- emissions |>
     fgroup_by(aid) |>
@@ -358,11 +343,9 @@ build_target_data <- function(users, emissions, esi_tbl, control_data) {
     left_join(non_flying, by = "aid")
 }
 
-# ---------------------------------------------------------------------------
-# Run main interaction regressions for the three lifestyles × {total, direct,
-# indirect}. Returns a 9-row-per-coef tibble plus the named list of fitted
-# lm objects.
-# ---------------------------------------------------------------------------
+# Fit the nine interaction models across the three lifestyles and three
+# outcomes. This function returns both the fitted `lm` objects and a combined
+# table of HC3 coefficients.
 run_interaction_models <- function(person_data, ctrl_vars, value = c("co2e", "kr")) {
   value <- match.arg(value)
   labels <- if (value == "co2e") interaction_model_labels else interaction_model_labels_kr
@@ -384,13 +367,10 @@ run_interaction_models <- function(person_data, ctrl_vars, value = c("co2e", "kr
   list(models = models, df = bind_rows(rows))
 }
 
-# ---------------------------------------------------------------------------
-# Run the headline ADDITIVE (main-effects) regressions for the three
-# lifestyles x {total, direct, indirect}. Identical structure to
-# run_interaction_models() but with no ESI x lifestyle term, so the lifestyle
-# coefficient is the average adopter-vs-comparison difference (at any ESI).
-# Returns a per-coef tibble plus the named list of fitted lm objects.
-# ---------------------------------------------------------------------------
+# Fit the nine additive models without an interaction between lifestyle and
+# environmental self-identity. Each lifestyle coefficient estimates the
+# average difference between adopters and non-adopters across all identity
+# levels.
 run_additive_models <- function(person_data, ctrl_vars, value = c("co2e", "kr")) {
   value <- match.arg(value)
   labels <- if (value == "co2e") interaction_model_labels else interaction_model_labels_kr
@@ -412,18 +392,11 @@ run_additive_models <- function(person_data, ctrl_vars, value = c("co2e", "kr"))
   list(models = models, df = bind_rows(rows))
 }
 
-# ---------------------------------------------------------------------------
-# ESI-conditional marginal effects: the adopter-vs-comparison predicted
-# difference at low (mean - 1 SD), mean, and high (mean + 1 SD) ESI, taken
-# from the fitted INTERACTION models. This is the vertical gap between the two
-# lines in the ESI interaction figure (40_interactions.R inter_plot, which uses
-# the same xvals = c(m - s, m, m + s)), with HC3-robust standard errors and a
-# p-value for the linear combination
-#     diff(e) = b[lifestyleTRUE] + e * b[esi:lifestyleTRUE].
-# Returns one row per lifestyle x outcome x esi_level. Estimates are in the
-# model's native units (kg CO2e/year or SEK/year); divide by 1000 for the
-# tCO2e values reported in the manuscript abstract / Results.
-# ---------------------------------------------------------------------------
+# Compute predicted differences between adopters and non-adopters at low,
+# mean, and high environmental self-identity from the fitted interaction
+# models. Low and high values are one standard deviation below and above the
+# sample mean. Each row reports the HC3 standard error and p-value in kg CO2e
+# or SEK per year.
 compute_esi_marginal_effects <- function(models, person_data,
                                          value = c("co2e", "kr")) {
   value <- match.arg(value)
@@ -469,46 +442,29 @@ compute_esi_marginal_effects <- function(models, person_data,
   bind_rows(rows)
 }
 
-# ---------------------------------------------------------------------------
-# Standard filter for "headline" model coefficients: lifestyle main effects
-# (no_carTRUE etc.), the ESI main effect, and ESI x lifestyle interactions.
-# Centralises the regex used in master_analysis.R / 93_si_figures.R.
-# ---------------------------------------------------------------------------
+# Identify coefficient names for lifestyle indicators, environmental
+# self-identity, and their interactions.
 term_is_lifestyle <- function(x) grepl("TRUE$|^esi$|esi:", x)
 
-# ---------------------------------------------------------------------------
-# Generic robustness loop: fit `total` + `direct_<lf>` + `indirect_<lf>` for
-# each lifestyle in `lifestyles` and return a long tibble. Used in Steps 6b,
-# 11 and 12 of master_analysis.R, which had the same skeleton three times.
-#
-#   data        : person-level frame containing total/direct_*/indirect_*,
-#                 esi, the lifestyle indicators, and ctrl_vars.
-#   ctrl_vars   : character vector passed to make_interaction_formula().
-#   weights     : optional numeric vector (e.g. IPW weights).
-#   lifestyles  : which lifestyles to iterate over (default: LIFESTYLES).
-#   outcomes    : which outcome types per lifestyle (default total/direct/
-#                 indirect). "total" maps to dv "total"; "direct"/"indirect"
-#                 to "direct_<lf>" / "indirect_<lf>".
-#   extra_cols  : named list of scalars to attach to every output row
-#                 (e.g. list(threshold = 0.10)).
-# ---------------------------------------------------------------------------
+# Fit interaction regressions across the specified lifestyles and outcome
+# types, with optional observation weights. Pass a named list in `extra_cols`
+# to attach columns with constant values to every returned row.
 run_lifestyle_models <- function(data, ctrl_vars, weights = NULL,
                                  lifestyles = LIFESTYLES,
                                  outcomes   = c("total", "direct", "indirect"),
                                  extra_cols = NULL) {
   rows <- list()
-  N <- nrow(data)
   for (lf in lifestyles) {
     for (tp in outcomes) {
       dv <- if (tp == "total") "total" else paste0(tp, "_", lf)
       rb <- tryCatch(
         fit_robust(make_interaction_formula(dv, lf, ctrl_vars),
-                   data, weights = weights),
+                   data, weights = weights, glance = TRUE),
         error = function(e) NULL
       )
       if (is.null(rb)) next
       rows[[length(rows) + 1L]] <- tibble(
-        lifestyle = lf, outcome = dv, N = N,
+        lifestyle = lf, outcome = dv, N = rb$model_n,
         variable = rb$variable, estimate = rb$estimate,
         stderr = rb$stderr, t = rb$t, p = rb$p
       )

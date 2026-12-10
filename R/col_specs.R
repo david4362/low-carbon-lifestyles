@@ -1,5 +1,5 @@
-# Helper file with cols() specifications for files loaded in load_data.R 
-# Saves on loading time
+# Define explicit column types for `readr` when loading the CSV files for
+# users, income, and demographics to speed up loading.
 
 users_cols <- cols(
   date = col_date(format = ""),

@@ -1,8 +1,6 @@
-###############################################################################
-# deferred_consumption_tests.R — extended-window robustness for the no-rebound
-# finding. Outputs:
-#   <output>/deferred_consumption_extended_window.csv
-###############################################################################
+# Compare interaction models over 12 months against models that use all
+# post-COVID months to test for delayed spending. This script writes
+# `deferred_consumption_extended_window.csv` to `output`.
 
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(lubridate)
@@ -14,7 +12,8 @@ if (!exists("selected_aids") || !exists("monthly_emissions"))
 
 cat("\n========== DEFERRED CONSUMPTION ROBUSTNESS TESTS ==========\n\n")
 
-# --- Setup: cc exclusion (mirrors master_analysis.R) ---------------------
+# Exclude participants whose share of spending on transfers to credit cards
+# exceeds the default threshold.
 cc_excluded   <- compute_cc_excluded_aids(monthly_spending, selected_aids, selected_months)
 analysis_aids <- setdiff(selected_aids, cc_excluded)
 cat(sprintf("Analysis sample: N = %d (after cc exclusion of %d)\n",
@@ -23,7 +22,8 @@ cat(sprintf("Analysis sample: N = %d (after cc exclusion of %d)\n",
 ctrl_vars <- ctrl_var_names(control_data)
 sig <- function(p) ifelse(p < .001, "***", ifelse(p < .01, "**", ifelse(p < .05, "*", ifelse(p < .1, ".", ""))))
 
-# --- Person-level annualised emissions (with P99 caps) -------------------
+# Apply caps at the 99th percentile for each category and scale each
+# participant's emissions to an annual rate.
 build_annualised <- function(em_data, month_counts) {
   cap_targets <- intersect(
     c(grep("_other\\.co2e$", unique(em_data$category), value = TRUE),
@@ -47,7 +47,7 @@ run_models <- function(dat, label) {
   for (ls in LIFESTYLES) {
     for (tp in c("total","direct","indirect")) {
       dv <- if (tp == "total") "total" else paste0(tp, "_", ls)
-      rb <- fit_robust(make_interaction_formula(dv, ls, ctrl_vars), data = dat)
+      rb <- fit_robust(make_interaction_formula(dv, ls, ctrl_vars), data = dat, glance = TRUE)
       get_row <- function(v) {
         i <- match(v, rb$variable)
         c(rb$estimate[i], rb$stderr[i], rb$t[i], rb$p[i])
@@ -66,14 +66,14 @@ run_models <- function(dat, label) {
         estimate = c(l[1], e[1], ix[1]),
         se       = c(l[2], e[2], ix[2]),
         p        = c(l[4], e[4], ix[4]),
-        n        = nrow(dat)
+        n        = rb$model_n[1]
       )
     }
   }
   bind_rows(rows)
 }
 
-# A: 12-month window (annualised, for comparability)
+# Fit the annualized models on the main 12-month window for comparison.
 em_12m     <- monthly_emissions |> filter(aid %in% analysis_aids) |>
                 semi_join(selected_months, by = c("aid","date"))
 months_12m <- selected_months   |> filter(aid %in% analysis_aids) |>
@@ -81,7 +81,8 @@ months_12m <- selected_months   |> filter(aid %in% analysis_aids) |>
 dat_12m    <- build_annualised(em_12m, months_12m)
 res_12m    <- run_models(dat_12m, "12-month window (annualised)")
 
-# B: Extended window — all post-COVID months
+# Fit the annualized models across all post-COVID months using the indicator
+# of non-flying from the baseline window.
 em_ext     <- monthly_emissions |>
                 filter(aid %in% analysis_aids, date >= as.Date("2021-03-01"))
 months_ext <- em_ext |> distinct(aid, date) |> count(aid, name = "n_months")
@@ -90,7 +91,8 @@ res_ext    <- run_models(dat_ext,
                 sprintf("Extended window (all post-COVID, mean=%.0f months)",
       mean(months_ext$n_months, na.rm = TRUE)))
 
-# C: Extended window with redefined no_flying indicator
+# Recompute the flight-free indicator over the extended window and refit the
+# annualized models.
 no_flying_ext <- em_ext |> group_by(aid) |>
   summarise(no_flying = sum(co2e[category == "aviation.co2e"], na.rm = TRUE) == 0,
             .groups = "drop")

@@ -1,23 +1,18 @@
-###############################################################################
-# filter_data.R — identify analytical aids and months. Builds:
-#   selected_aids, selected_months, monthly_spending, monthly_emissions,
-#   filtered, output (dir).
-#
-# Configuration variables (label, consecutive_months, ...) may be overridden
-# by the caller before sourcing this file.
-###############################################################################
+# Select the analytical participants and observation months, and aggregate
+# monthly spending and emissions. Calling scripts may set configuration
+# variables such as `label` and `consecutive_months` before sourcing this file.
 
 suppressPackageStartupMessages({
   library(dplyr); library(stringr); library(clock); library(collapse)
 })
 
-# Mock-mode short-circuit (preserved from previous version).
+# Skip filtering when pre-filtered mock tables are already loaded in memory.
 skip_filter_recompute <- isTRUE(get0("using_prefiltered_mock", ifnotfound = FALSE)) &&
   all(c("selected_aids","selected_months","monthly_spending","monthly_emissions") %in% ls())
 if (!skip_filter_recompute)
   suppressPackageStartupMessages({ library(zoo); library(lubridate) })
 
-# ---- Default configuration (override before sourcing) ----------------------
+# Assign default settings for the filters that the caller did not set.
 .cfg_defaults <- list(
   label                          = "no filtering",
   consecutive_months             = CONSECUTIVE_MONTHS_DEFAULT,
@@ -54,7 +49,8 @@ if (skip_filter_recompute) {
   all_aids <- if (exists("sample_aids")) sample_aids else users$aid
   attributes(all_aids) <- NULL
 
-  # --- Restrict transactions: pre-app-download, non-COVID, full months -----
+  # Keep daily transactions that occurred before app sign-up, outside the
+  # COVID-19 period, and within full calendar months.
   selected_transactions <- transactions |>
     left_join(users |> select(aid, `user-created`), by = "aid") |>
     filter(date < `user-created`,
@@ -75,7 +71,8 @@ if (skip_filter_recompute) {
   if (no_credit_bills)
     selected_transactions <- filter(selected_transactions, !str_detect(category, "transfer_to_creditcard."))
 
-  # --- Monthly aggregations ------------------------------------------------
+  # Sum daily transactions into tables of monthly spending and emissions by
+  # participant and category.
   monthly_spending <- selected_transactions |>
     select(aid, date, ends_with(".kr")) |>
     mutate(date = date_build(get_year(date), get_month(date))) |>
@@ -84,9 +81,9 @@ if (skip_filter_recompute) {
     filter(category != "da_credit_.kr") |>
     fgroup_by(aid, date, category) |>
     fsummarise(kr = fsum(kr, na.rm = TRUE)) |>
-    # collapse >= 2 returns NA (not 0) for an all-missing group; an absent
-    # category in a month means zero spend, so coalesce back to 0 to match the
-    # historical behaviour relied on by the month-selection sums below.
+    # Replace missing monthly sums with zero because `collapse` returns `NA`
+    # when every value in a group is missing. An absent category in a month
+    # represents zero spending.
     mutate(kr = coalesce(kr, 0)) |>
     left_join(broad_cat_kr, by = "category")
 
@@ -100,10 +97,11 @@ if (skip_filter_recompute) {
     ) |>
     fgroup_by(aid, date, category) |>
     fsummarise(co2e = fsum(co2e, na.rm = TRUE)) |>
-    mutate(co2e = coalesce(co2e, 0)) |>   # all-missing group -> 0 (see monthly_spending)
+    mutate(co2e = coalesce(co2e, 0)) |>
     left_join(broad_cat, by = "category")
 
-  # --- Selected months: rolling 12-month uncat-share window ---------------
+  # Select the latest window of consecutive months whose combined share of
+  # uncategorized spending is at or below the threshold.
   selected_months <- monthly_spending |>
     arrange(aid, date) |>
     group_by(aid, date) |>
@@ -128,7 +126,8 @@ if (skip_filter_recompute) {
     select(aid, date) |>
     ungroup()
 
-  # --- Optional measurement-error month filter ----------------------------
+  # Drop months with high transfer shares or high concentration in a single
+  # category when measurement-error filtering is enabled.
   if (isTRUE(apply_measurement_error_filters)) {
     mq <- monthly_spending |>
       semi_join(selected_months, by = c("aid","date")) |>
@@ -160,7 +159,8 @@ if (skip_filter_recompute) {
                 if (before > 0) 100*nrow(selected_months)/before else 0))
   }
 
-  # --- Build per-filter aid sets ------------------------------------------
+  # Compute the set of eligible participant IDs for each inclusion filter and
+  # keep their intersection.
   pull_aids <- function(df) df |> distinct(aid) |> pull(aid)
 
   valid_aids_consecutivemonths <- monthly_spending |>

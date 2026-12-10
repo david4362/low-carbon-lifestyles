@@ -1,16 +1,6 @@
-###############################################################################
-# waterfall.R — main manuscript waterfall plot (+ optional variants).
-# Always outputs:
-#   <output>/Waterfall.png
-#   <output>/Waterfall_pres_main.png
-#   <output>/Waterfall_pres_esi.png
-#   <output>/waterfall_stage_components.csv
-#   <output>/waterfall_rebound_values.csv
-#   <output>/waterfall_plot_values.csv
-# When `export_waterfall_variants <- TRUE`:
-#   <output>/Waterfall_main_no_arrows.png
-#   <output>/Waterfall_combined.png
-###############################################################################
+# Build the main waterfall plots and export their plotted values to `output`.
+# Set `export_waterfall_variants` to `TRUE` to also save the variant plot
+# without arrows.
 
 suppressPackageStartupMessages({
   library(ggplot2); library(dplyr); library(tidyr); library(stringr)
@@ -19,12 +9,15 @@ suppressPackageStartupMessages({
 
 if (!exists("export_waterfall_variants")) export_waterfall_variants <- FALSE
 
-# ---- Load model summaries from interactions.R ---------------------------
-lm_models_df    <- read.csv(file.path(output, "interaction regressions co2e.csv")) |> select(-X)
-lm_models_kr_df <- read.csv(file.path(output, "interaction regressions kr.csv"))   |> select(-X)
+# Load the regression tables from the additive and interaction models that
+# `40_interactions.R` exported.
+lm_models_df <- read.csv(file.path(output, "interaction regressions co2e.csv")) |> select(-X)
+lm_additive_co2e_df <- read.csv(file.path(output, "additive regressions co2e.csv"))
+lm_additive_kr_df <- read.csv(file.path(output, "additive regressions kr.csv"))
 
-# ---- Re-spending benchmark ---------------------------------------------
-unspent <- lm_models_kr_df |>
+# Compute the benchmark for proportional re-spending from direct spending
+# differences and indirect carbon intensity.
+unspent <- lm_additive_kr_df |>
   filter(grepl("Direct", model_name),
          grepl("no_car|no_flying|no_meat", term),
          !grepl("esi", term)) |>
@@ -51,12 +44,12 @@ rebound <- selected_emissions |>
   left_join(.indirect_kr, by = "aid") |>
   left_join(target_data,  by = "aid") |>
   summarise(
-    no_carTRUE          = sum(indirect_car   [no_car == FALSE]) / sum(indirect_car_kr   [no_car == FALSE]),
-    no_flyingTRUE       = sum(indirect_flying[no_flying == FALSE]) / sum(indirect_flying_kr[no_flying == FALSE]),
-    no_meatTRUE         = sum(indirect_meat  [no_meat == FALSE]) / sum(indirect_meat_kr  [no_meat == FALSE]),
-    no_carTRUE_focal    = sum(indirect_car   [no_car == TRUE])  / sum(indirect_car_kr   [no_car == TRUE]),
-    no_flyingTRUE_focal = sum(indirect_flying[no_flying == TRUE]) / sum(indirect_flying_kr[no_flying == TRUE]),
-    no_meatTRUE_focal   = sum(indirect_meat  [no_meat == TRUE]) / sum(indirect_meat_kr  [no_meat == TRUE])
+    no_carTRUE          = sum(indirect_car   [no_car %in% FALSE]) / sum(indirect_car_kr   [no_car %in% FALSE]),
+    no_flyingTRUE       = sum(indirect_flying[no_flying %in% FALSE]) / sum(indirect_flying_kr[no_flying %in% FALSE]),
+    no_meatTRUE         = sum(indirect_meat  [no_meat %in% FALSE]) / sum(indirect_meat_kr  [no_meat %in% FALSE]),
+    no_carTRUE_focal    = sum(indirect_car   [no_car %in% TRUE]) / sum(indirect_car_kr   [no_car %in% TRUE]),
+    no_flyingTRUE_focal = sum(indirect_flying[no_flying %in% TRUE]) / sum(indirect_flying_kr[no_flying %in% TRUE]),
+    no_meatTRUE_focal   = sum(indirect_meat  [no_meat %in% TRUE]) / sum(indirect_meat_kr  [no_meat %in% TRUE])
   ) |>
   pivot_longer(everything(),
                names_to = c("term","is_focal"),
@@ -82,7 +75,7 @@ rebound <- selected_emissions |>
   select(category, scenario, direct_spending_change_kr, focal, non_focal,
          rebound_focal, rebound_non_focal, rebound_mean)
 
-# ---- Stage components (direct + indirect base/interaction estimates) ----
+# Extract direct and indirect estimates from the models for each lifestyle.
 stage_components <- lm_models_df |>
   filter(grepl("Direct|Indirect", model_name),
          grepl("no_car|no_flying|no_meat", term)) |>
@@ -107,7 +100,23 @@ stage_components <- lm_models_df |>
     .groups    = "drop"
   )
 
-# ESI main-effect rows
+# Use additive estimates for the average scenario. Use interaction estimates
+# for the low and high environmental self-identity scenarios.
+stage_components$additive_val <- NA_real_
+stage_components$additive_se <- NA_real_
+for (i in seq_len(nrow(stage_components))) {
+  term <- switch(as.character(stage_components$category[i]),
+                 "Car-free" = "no_carTRUE",
+                 "Flight-free" = "no_flyingTRUE",
+                 "Meat-free" = "no_meatTRUE")
+  prefix <- if (stage_components$stage[i] == "direct") "Direct emissions " else "Indirect emissions "
+  row <- lm_additive_co2e_df$term == term & startsWith(lm_additive_co2e_df$model_name, prefix)
+  stage_components$additive_val[i] <- lm_additive_co2e_df$estimate[row]
+  stage_components$additive_se[i] <- lm_additive_co2e_df$std.error[row]
+}
+stage_components$average <- -stage_components$additive_val / 1000
+stage_components$average_se <- stage_components$additive_se / 1000
+
 esi_main_effects <- lm_models_df |>
   filter(grepl("Direct|Indirect", model_name), term == "esi") |>
   mutate(
@@ -121,7 +130,8 @@ esi_main_effects <- lm_models_df |>
   ) |>
   select(category, stage, esi_main = estimate, esi_se)
 
-# HC3 SE for the lifestyle + esi*lifestyle linear combination at ±1 SD ESI
+# Compute the HC3 standard error for the combined lifestyle and identity
+# effect at one standard deviation above or below mean identity.
 .lincomb_se <- function(category, stage, esi_val) {
   model_label <- paste(if (stage == "direct") "Direct" else "Indirect",
                        "emissions",
@@ -153,7 +163,8 @@ stage_components <- stage_components |>
          low_esi_se  = .lincomb_se(category, stage, -1)) |>
   ungroup()
 
-# ---- Plot data ---------------------------------------------------------
+# Reshape the stage estimates, confidence intervals, and benchmark values
+# into plotting coordinates.
 plot_data <- stage_components |>
   pivot_longer(c(high_esi, average, low_esi),
                names_to = "scenario", values_to = "value") |>
@@ -170,8 +181,8 @@ plot_data <- stage_components |>
   ) |>
   left_join(
     stage_components |>
-      select(category, stage, base_val, inter_val) |>
-      pivot_wider(names_from = stage, values_from = c(base_val, inter_val), names_sep = "_"),
+      select(category, stage, base_val, inter_val, additive_val) |>
+      pivot_wider(names_from = stage, values_from = c(base_val, inter_val, additive_val), names_sep = "_"),
     by = "category"
   ) |>
   mutate(
@@ -194,9 +205,9 @@ plot_data <- stage_components |>
     total_ci_low   = x_end - 1.96 * se_indirect, total_ci_high  = x_end + 1.96 * se_indirect
   ) |>
   left_join(rebound, by = c("scenario","category")) |>
-  mutate(rebound_plot_x = x_mid - rebound_mean)
+  mutate(rebound_plot_x = x_mid - rebound_non_focal)
 
-# Sort categories by total magnitude
+# Order lifestyles by the absolute size of their average total effect.
 .cat_order <- plot_data |> filter(scenario == "average") |>
   group_by(category) |>
   summarise(m = abs(mean(x_end, na.rm = TRUE)), .groups = "drop") |>
@@ -214,15 +225,14 @@ plot_data <- plot_data |> mutate(
 ) |>
   mutate(color_group = paste(as.character(category), label))
 
-# ---- CSV exports -------------------------------------------------------
 write.csv(stage_components, file.path(output, "waterfall_stage_components.csv"), row.names = FALSE)
-write.csv(rebound |> rename(`Redirected spending` = rebound_mean),
+write.csv(rebound |> rename(`Redirected spending` = rebound_non_focal),
           file.path(output, "waterfall_rebound_values.csv"), row.names = FALSE)
 write.csv(
   plot_data |> mutate(category = as.character(category)) |>
     select(category, scenario, label,
-           direct, indirect, base_val_direct, inter_val_direct,
-           base_val_indirect, inter_val_indirect,
+           direct, indirect, additive_val_direct, additive_val_indirect,
+           base_val_direct, inter_val_direct, base_val_indirect, inter_val_indirect,
            baseline, x_mid, x_end, arrow_start,
            direct_ci_low, direct_ci_high, total_ci_low, total_ci_high,
            y_solid, y_dotted, direct_spending_change_kr, focal, non_focal,
@@ -230,7 +240,7 @@ write.csv(
   file.path(output, "waterfall_plot_values.csv"), row.names = FALSE
 )
 
-# ---- Shared ggplot helpers --------------------------------------------
+# Define shared palettes, line styles, and themes for the waterfall plots.
 .linetypes_main <- c("Direct effect" = "solid",
                      "Indirect effect" = "dotted",
                      "Re-spending benchmark" = "solid")
@@ -263,7 +273,7 @@ write.csv(
   axis.text.x        = element_text(size = x_size)
 )
 
-# ---- Main manuscript Waterfall.png ------------------------------------
+# Build and save the faceted waterfall plot with confidence intervals.
 p <- ggplot(plot_data) +
   geom_rect(data = plot_data |> filter(indirect_sign == "positive") |>
               distinct(category, indirect_sign),
@@ -323,22 +333,16 @@ p <- ggplot(plot_data) +
 ggsave(file.path(output, "Waterfall.png"), p,
        units = "cm", width = 24, height = 14)
 
-# ---- Presentation main-effects plot (FIGURE 1 design) -----------------
-# Single-panel layout: coloured lifestyle block (left), direct effect (solid)
-# + indirect effect (dashed line ending in a filled circle) joined by a step,
-# the re-spending benchmark (dotted line + diamond), and a grey "emission
-# difference" box (gap between indirect endpoint and benchmark) annotated with
-# a square bracket. Non-adopter baseline footprint shown in parentheses (right).
+# Build the single-panel presentation figure for average lifestyle effects,
+# baseline footprints, and the benchmark for proportional re-spending.
 baseline_file <- file.path(output, "non_adopter_baselines.csv")
-baseline_t <- if (file.exists(baseline_file)) {
-  na_b <- read.csv(baseline_file)
-  m    <- c("Car-free" = "no_car","Flight-free" = "no_flying","Meat-free" = "no_meat")
-  setNames(sapply(names(m),
-                  function(c) na_b$predicted_co2e_t[na_b$lifestyle == m[c]]),
-           names(m))
-} else setNames(rep(NA_real_, 3), c("Car-free","Flight-free","Meat-free"))
+na_b <- read.csv(baseline_file)
+m <- c("Car-free" = "no_car", "Flight-free" = "no_flying", "Meat-free" = "no_meat")
+baseline_t <- setNames(sapply(names(m),
+                              function(c) na_b$raw_mean_co2e[na_b$lifestyle == m[c]] / 1000),
+                       names(m))
 
-.lvl_main <- c("Car-free","Flight-free","Meat-free")   # top -> bottom
+.lvl_main <- c("Car-free","Flight-free","Meat-free")
 .yc_main  <- setNames(c(3, 2, 1), .lvl_main)
 .grey_box <- "#ECECEC"
 
@@ -352,14 +356,14 @@ pres_main <- plot_data |>
                       sprintf("(%.1f)", baseline_t[as.character(category)])),
     box_lo   = pmin(x_end, rebound_plot_x),
     box_hi   = pmax(x_end, rebound_plot_x),
-    # Gap between the indirect (total) effect endpoint (x_end) and the
-    # re-spending benchmark (rebound_plot_x) — i.e. the visual width of the
-    # grey "emission difference" box.
+    # Measure the gap between the endpoint of the total effect and the
+    # re-spending benchmark for the shaded box.
     diff_val = abs(box_hi - box_lo),
     diff_lab = ifelse(is.na(diff_val), "", sprintf("%.1f", diff_val))
   )
 
-# Axis + layout geometry (data units = emission reductions, plotted reversed)
+# Compute horizontal coordinates for the reversed axis of reductions and
+# panel margins.
 x_top   <- ceiling(max(c(pres_main$x_mid, pres_main$x_end, pres_main$rebound_plot_x,
                          pres_main$box_hi), na.rm = TRUE) / 0.5) * 0.5
 blk_in  <- x_top * 1.07
@@ -368,48 +372,42 @@ base_x  <- -x_top * 0.04
 left_lim_main  <- blk_out * 1.003
 right_lim_main <- -x_top * 0.06
 
-# Vertical offsets within each lifestyle row (relative to row centre yc)
-yo_dir <-  0.00     # direct effect (solid)
-yo_ind <- -0.12     # indirect effect (dashed + circle)
-yo_ben <-  0.13     # re-spending benchmark (dotted + diamond)
-yo_blo <- -0.23; yo_bhi <- 0.23          # grey box extent
-yo_brk <-  0.31; yo_num <- 0.41          # bracket + number
+# Set vertical offsets from each row center for the lines, shaded box,
+# bracket, and label.
+yo_dir <-  0.00
+yo_ind <- -0.12
+yo_ben <-  0.13
+yo_blo <- -0.23; yo_bhi <- 0.23
+yo_brk <-  0.31; yo_num <- 0.41
 
 brk <- pres_main |> filter(diff_lab != "")
 
 p_pres_main <- ggplot(pres_main) +
-  # row top/bottom borders — geom_hline spans full panel width reliably
   geom_hline(yintercept = c(.yc_main - 0.44, .yc_main + 0.44),
              color = "grey75", linewidth = 0.3) +
-  # grey "emission difference" box (drawn first, behind everything)
+  # Draw the grey difference box first so that lines and markers appear on top.
   geom_rect(aes(xmin = box_lo, xmax = box_hi,
                 ymin = yc + yo_blo, ymax = yc + yo_bhi),
             fill = .grey_box, color = NA, na.rm = TRUE) +
-  # coloured lifestyle block (left) with label
   geom_rect(aes(xmin = blk_in, xmax = blk_out, ymin = yc - 0.4, ymax = yc + 0.4,
                 fill = category), color = NA) +
   geom_text(aes(x = (blk_in + blk_out) / 2, y = yc, label = category),
             color = "white", fontface = "bold", size = 4.4) +
   geom_vline(xintercept = 0, color = "#2c3e50", linewidth = 0.7) +
-  # direct effect (solid)
   geom_segment(aes(x = 0, xend = x_mid, y = yc + yo_dir, yend = yc + yo_dir,
                    color = category), linewidth = 1.5) +
-  # step connector between direct and indirect
   geom_segment(aes(x = x_mid, xend = x_mid, y = yc + yo_dir, yend = yc + yo_ind,
                    color = category), linewidth = 1.0) +
-  # indirect effect (dashed) ending in a filled circle
   geom_segment(aes(x = x_mid, xend = x_end, y = yc + yo_ind, yend = yc + yo_ind,
                    color = category), linewidth = 1.2, linetype = "22") +
   geom_point(aes(x = x_end, y = yc + yo_ind, fill = category),
              shape = 21, size = 4.2, stroke = 0) +
-  # re-spending benchmark (dotted) + diamond
   geom_segment(aes(x = x_mid, xend = x_mid, y = yc + yo_dir, yend = yc + yo_ben),
                linetype = "12", color = "#333333", linewidth = 0.7, na.rm = TRUE) +
   geom_segment(aes(x = x_mid, xend = rebound_plot_x, y = yc + yo_ben, yend = yc + yo_ben),
                linetype = "12", color = "#333333", linewidth = 0.7, na.rm = TRUE) +
   geom_point(aes(x = rebound_plot_x, y = yc + yo_ben), shape = 18, size = 4,
              color = "#111111", na.rm = TRUE) +
-  # square bracket above the grey box + difference number
   geom_segment(data = brk, aes(x = box_lo, xend = box_hi,
                                y = yc + yo_brk, yend = yc + yo_brk),
                color = "#555555", linewidth = 0.5) +
@@ -421,7 +419,6 @@ p_pres_main <- ggplot(pres_main) +
                color = "#555555", linewidth = 0.5) +
   geom_text(data = brk, aes(x = (box_lo + box_hi) / 2, y = yc + yo_num, label = diff_lab),
             fontface = "italic", size = 3.8, color = "#333333") +
-  # non-adopter baseline footprint (right)
   geom_text(aes(x = base_x, y = yc, label = base_lab),
             hjust = 0, size = 3.7, color = "grey25") +
   scale_fill_manual(values = .colours_lifestyle, guide = "none") +
@@ -441,8 +438,8 @@ p_pres_main <- ggplot(pres_main) +
         axis.title.x = element_text(size = 11),
         plot.margin  = margin(4, 16, 6, 6))
 
-# Custom shared legend, ordered to follow the figure's narrative:
-# direct effect -> indirect effect -> re-spending benchmark -> emission difference
+# Build the shared legend in reading order from direct effect to emission
+# difference.
 legend_plot <- ggplot() + xlim(0, 14.6) + ylim(0, 1) +
   annotate("segment", x = 0.4, xend = 1.3, y = 0.5, yend = 0.5,
            color = "#333333", linewidth = 1.3) +
@@ -471,13 +468,14 @@ p_pres_main_full <- legend_plot / p_pres_main + plot_layout(heights = c(1, 13))
 ggsave(file.path(output, "Waterfall_pres_main.png"), p_pres_main_full,
        units = "cm", width = 24, height = 10, dpi = 200, bg = "white")
 
-# ---- Presentation ESI plot (FIGURE 3 design) --------------------------
-# Per lifestyle: two sub-rows (High ESI = dark shade on a grey band, Low ESI =
-# light shade). Each sub-row shows direct (solid) + indirect (dashed + circle)
-# joined by a step. Axis allows positive results (emission increases, shown +).
+# Build the presentation figure that compares high and low environmental
+# self-identity within each lifestyle. The horizontal axis includes positive
+# values for emission increases.
 .lvl_esi <- c("Car-free","Flight-free","Meat-free")
 .ctr_esi <- setNames(c(4.6, 3.0, 1.4), .lvl_esi)
-.off_esi <- 0.32     # vertical offset of each ESI sub-row from its row centre
+# Place the rows for high and low identity symmetrically around each row
+# center.
+.off_esi <- 0.32
 
 pres_esi <- plot_data |>
   filter(scenario %in% c("high_esi","low_esi")) |>
@@ -489,8 +487,8 @@ pres_esi <- plot_data |>
 xr_hi   <- max(c(pres_esi$x_mid, pres_esi$x_end), na.rm = TRUE)
 xr_lo   <- min(c(pres_esi$x_mid, pres_esi$x_end, 0), na.rm = TRUE)
 x_top_e <- ceiling(xr_hi / 0.5) * 0.5
-# Keep breaks on the 0.5 grid (so 0.0 stays labelled and aligned), but clip the
-# axis just before the +0.5 tick so it doesn't stretch all the way to that mark.
+# Keep tick marks at intervals of 0.5 while clipping the right axis limit
+# before +0.5 to prevent excess empty space on the right.
 x_bot_e <- floor(min(xr_lo, 0) / 0.5) * 0.5
 blk_in_e  <- x_top_e * 1.16
 blk_out_e <- x_top_e * 1.46
@@ -502,20 +500,18 @@ yo_ind_e <- -0.13
 
 blocks_e <- data.frame(category = factor(.lvl_esi, levels = .lvl_esi),
                        ctr = .ctr_esi[.lvl_esi])
-# x bounds embedded in the data so scale_x_reverse transforms them correctly
+# Store limits for the horizontal bands in `bands_e` so that
+# `scale_x_reverse` transforms the shaded rectangles in the background
+# properly.
 bands_e  <- pres_esi |> filter(scenario == "high_esi") |> distinct(category, yc) |>
   mutate(xlo = right_lim, xhi = blk_in_e)
 
 p_pres_esi <- ggplot(pres_esi) +
-  # grey band behind High ESI sub-rows — all aesthetics in aes() so scale_x_reverse
-  # applies the reversal transformation to xmin/xmax correctly
   geom_rect(data = bands_e,
             aes(xmin = xlo, xmax = xhi, ymin = yc - .off_esi, ymax = yc + .off_esi),
             fill = "#ECECEC", color = NA, inherit.aes = FALSE) +
-  # row top/bottom borders — geom_hline spans full panel width reliably
   geom_hline(yintercept = c(.ctr_esi - 2 * .off_esi, .ctr_esi + 2 * .off_esi),
              color = "grey75", linewidth = 0.3) +
-  # coloured lifestyle blocks — span full row height (both sub-rows)
   geom_rect(data = blocks_e,
             aes(xmin = blk_in_e, xmax = blk_out_e,
                 ymin = ctr - 2 * .off_esi, ymax = ctr + 2 * .off_esi, fill = category),
@@ -523,17 +519,13 @@ p_pres_esi <- ggplot(pres_esi) +
   geom_text(data = blocks_e,
             aes(x = (blk_in_e + blk_out_e) / 2, y = ctr, label = category),
             color = "white", fontface = "bold", size = 4.4, inherit.aes = FALSE) +
-  # ESI sub-row labels
   geom_text(aes(x = lab_x_e, y = yc, label = label),
             hjust = 1, fontface = "italic", size = 3.3, color = "grey35") +
   geom_vline(xintercept = 0, color = "#2c3e50", linewidth = 0.7) +
-  # direct effect (solid)
   geom_segment(aes(x = 0, xend = x_mid, y = yc + yo_dir_e, yend = yc + yo_dir_e,
                    color = color_group), linewidth = 1.4) +
-  # step connector
   geom_segment(aes(x = x_mid, xend = x_mid, y = yc + yo_dir_e, yend = yc + yo_ind_e,
                    color = color_group), linewidth = 0.9) +
-  # indirect effect (dashed) + filled circle
   geom_segment(aes(x = x_mid, xend = x_end, y = yc + yo_ind_e, yend = yc + yo_ind_e,
                    color = color_group), linewidth = 1.1, linetype = "22") +
   geom_point(aes(x = x_end, y = yc + yo_ind_e, fill = color_group),
@@ -578,7 +570,7 @@ p_pres_esi_full <- legend_esi / p_pres_esi + plot_layout(heights = c(1, 13))
 ggsave(file.path(output, "Waterfall_pres_esi.png"), p_pres_esi_full,
        units = "cm", width = 22, height = 10, dpi = 200, bg = "white")
 
-# ---- Optional variants -------------------------------------------------
+# Save the optional variant without arrows when requested by the caller.
 if (isTRUE(export_waterfall_variants)) {
   p_main <- ggplot(pres_main) +
     geom_vline(xintercept = 0, color = "#2c3e50", linewidth = 0.8) +

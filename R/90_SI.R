@@ -1,11 +1,7 @@
-###############################################################################
-# SI.R — Supplementary residual diagnostics + ESI-tetrile group summary table.
-# Outputs:
-#   <output>/Residuals distribution.png
-#   <output>/Residuals table.html
-#   <output>/Residuals table ESI.html
-#   <output>/ESI tetrile groups.html
-###############################################################################
+# Compute residual distributions for indirect emissions and summarize sample
+# characteristics across thirds of environmental self-identity. This script
+# writes the residual plot and three summary tables in HTML format to
+# `output`.
 
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(ggplot2); library(purrr)
@@ -18,24 +14,25 @@ esi_values <- target_data$esi[is.finite(target_data$esi)]
 if (length(esi_values) < 3)
   stop("SI diagnostics require at least 3 finite ESI values.")
 
-# Residual sign-share statistic for bootstrapping
+# Compute the shares of positive and negative residuals from each regression
+# for one bootstrap sample.
 .res_share_stat <- function(formula, data, indices) {
   res <- residuals(lm(formula, data = data[indices, ]))
   c(mean(res >= 0), mean(res < 0))
 }
 
-.safe_norm_ci <- function(reps, index, prefix) {
-  ci <- tryCatch(boot.ci(reps, type = "norm", index = index)$normal,
-                 error = function(e) rep(NA_real_, 3))
+.norm_ci <- function(reps, index, prefix) {
+  ci <- boot.ci(reps, type = "norm", index = index)$normal
+  if (is.null(ci) || any(!is.finite(ci))) stop("Residual bootstrap confidence interval is unavailable.")
   names(ci) <- paste0(prefix, ".V", seq_along(ci))
   ci
 }
 
 esi_tetriles <- quantile(esi_values, c(0, 1/3, 2/3, 1), na.rm = TRUE)
-# Use the FULL sample so the main residual figure matches the full-sample KS
-# tests in master_analysis.R (Step 5). Respondents with a missing ESI score get
-# esi_tetrile = NA: they appear in the main figure but are excluded from the
-# ESI-faceted companion figure and the residual tables.
+# Keep the full sample here so that the residual plot matches the
+# Kolmogorov-Smirnov tests in `master_analysis.R`. Participants with missing
+# environmental self-identity receive `NA` for `esi_tetrile` and are excluded
+# from the residual tables.
 lm_data_si <- lm_data |>
   mutate(
   esi_tetrile = case_when(
@@ -50,9 +47,9 @@ lm_cov_residuals <- bind_rows(lapply(LIFESTYLES, function(ls) {
   indirect <- paste0("indirect_", ls)
   f <- as.formula(sprintf("%s ~ %s", indirect, paste(ctrl_vars, collapse = "+")))
   reps <- boot(lm_data_si, statistic = .res_share_stat, R = 500, formula = f)
-  ci_pos <- .safe_norm_ci(reps, index = 1, prefix = "ci_pos")
-  ci_neg <- .safe_norm_ci(reps, index = 2, prefix = "ci_neg")
-  res    <- residuals(lm(f, data = lm_data_si))
+  ci_pos <- .norm_ci(reps, index = 1, prefix = "ci_pos")
+  ci_neg <- .norm_ci(reps, index = 2, prefix = "ci_neg")
+  res    <- residuals(lm(f, data = lm_data_si, na.action = na.exclude))
   cbind(res = res / 1000,
         lm_data_si |> select(all_of(ls), esi_tetrile) |> rename(lifestyle = 1),
         mname = indirect, ci_pos = ci_pos, ci_neg = ci_neg)
@@ -69,10 +66,10 @@ plot_data <- lm_cov_residuals |>
                         ref = "Non-adopter")
   )
 
-# --- Plots ---------------------------------------------------------------
 .life_col <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
 
-# fk gives each adopter half its lifestyle colour; non-adopter halves all grey
+# Map each adopter half of a split violin to its lifestyle color and each
+# non-adopter half to grey.
 .fk_levels <- c("Car-free Non-adopter", "Car-free Adopter",
                  "Flight-free Non-adopter", "Flight-free Adopter",
                  "Meat-free Non-adopter", "Meat-free Adopter")
@@ -83,9 +80,8 @@ plot_data <- lm_cov_residuals |>
 plot_data <- plot_data |>
   mutate(fk = factor(paste(mname, lifestyle), levels = .fk_levels))
 
-# High vs Low ESI subset used only for the ESI-faceted companion figure and
-# the residual tables; the main figure (below) uses the full sample so that it
-# matches its caption and the full-sample KS tests in master_analysis.R.
+# Restrict the summary tables of residuals to the high and low thirds of
+# environmental self-identity while keeping the full sample for the figure.
 plot_data_esi <- plot_data |> filter(esi_tetrile %in% c("High", "Low"))
 
 .violin_base <- function(data) {
@@ -93,7 +89,6 @@ plot_data_esi <- plot_data |> filter(esi_tetrile %in% c("High", "Low"))
   nad <- filter(data, lifestyle == "Non-adopter")
   q <- quantile(data$res, c(0.05, 0.95), na.rm = TRUE)
   lim <- max(abs(q))
-  # per-lifestyle adopter box colours
   ado_cols <- .life_col[as.character(unique(ado$mname))]
   ggplot(data, aes(x = mname, y = res, fill = fk)) +
     geom_split_violin(alpha = 0.7) +
@@ -115,7 +110,8 @@ plot_data_esi <- plot_data |> filter(esi_tetrile %in% c("High", "Low"))
           panel.grid.major.y = element_blank())
 }
 
-# Hand-drawn legend: tri-colour adopter swatch + grey non-adopter swatch
+# Draw a custom legend with lifestyle colors for adopters and grey for
+# non-adopters.
 legend_v2 <- ggplot() + xlim(0, 12) + ylim(0, 1) +
   annotate("rect", xmin = 2.0, xmax = 2.27, ymin = 0.30, ymax = 0.70, fill = "#4477AA") +
   annotate("rect", xmin = 2.27, xmax = 2.54, ymin = 0.30, ymax = 0.70, fill = "#EE6677") +
@@ -156,7 +152,8 @@ ggsave(file.path(output, "Residuals distribution.png"),
 gtsave(.residual_table, file.path(output, "Residuals table ESI.html"))
 gtsave(.residual_table, file.path(output, "Residuals table.html"))
 
-# --- ESI tetrile group summary ------------------------------------------
+# Build the descriptive summary table for each third of environmental
+# self-identity and for the full sample.
 .pct <- function(tab) paste0(round(tab * 100, 0), "%", collapse = ", ")
 
 .summary_row <- function(d) d |> summarise(

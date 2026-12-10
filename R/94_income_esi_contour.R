@@ -1,9 +1,6 @@
-###############################################################################
-# Income × ESI contour plot for total carbon footprints.
-#
-# Uses local mock/cached data when raw TRE data are unavailable. Produces both
-# line-contour and filled-contour variants from a smoothed person-level surface.
-###############################################################################
+# Fit smoothed surfaces of carbon footprint, carbon intensity, and spending
+# shares across income and environmental self-identity. This script saves
+# contour plots and summaries of the interaction models to `results/`.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -27,7 +24,7 @@ if_else <- dplyr::if_else
 rename <- dplyr::rename
 
 .src <- function(f) {
-  for (p in c(f, file.path("R", f))) {
+  for (p in c(file.path("R", f), f)) {
     if (file.exists(p)) {
       source(p, keep.source = TRUE)
       return(invisible())

@@ -1,12 +1,6 @@
-###############################################################################
-# waterfall_vertical.R — vertical 90-degree rotated waterfall plots
-# Reads waterfall_stage_components.csv and creates vertical versions where
-# reductions point downwards (negative y-axis)
-#
-# Outputs:
-#   <output>/Waterfall_vertical_main.png       (average effect only)
-#   <output>/Waterfall_vertical_esi.png        (high/low ESI comparison)
-###############################################################################
+# Create vertical bar plots from `waterfall_stage_components.csv` with
+# emission reductions extending downward. This script saves
+# `Waterfall_vertical_main.png` and `Waterfall_vertical_esi.png` to `output`.
 
 suppressPackageStartupMessages({
   library(ggplot2); library(dplyr); library(tidyr); library(stringr)
@@ -14,10 +8,10 @@ suppressPackageStartupMessages({
 
 if (!exists(".colours_lifestyle")) .colours_lifestyle <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
 
-# ---- Read waterfall stage components ----------------------------------------
 stage_data <- read.csv(file.path(output, "waterfall_stage_components.csv"))
 
-# ---- Prepare plot data (total emissions: direct + indirect) ----------------
+# Reshape the stage components and compute stacked direct and indirect
+# coordinates for each scenario.
 plot_data <- stage_data |>
   pivot_longer(c(average, high_esi, low_esi),
                names_to = "scenario", values_to = "value") |>
@@ -32,18 +26,15 @@ plot_data <- stage_data |>
                       levels = c("Car-free", "Flight-free", "Meat-free"))
   ) |>
   select(category, stage, scenario, scenario_label, value) |>
-  # Stack direct and indirect for each scenario
   pivot_wider(names_from = stage, values_from = value) |>
   mutate(
     total = direct + indirect,
-    # For stacking: direct on bottom, indirect on top
     direct_bottom = 0,
     direct_top = direct,
     indirect_bottom = direct,
     indirect_top = direct + indirect
   )
 
-# ---- Shared theme -----------------------------------------------------------
 .theme_vertical <- function() theme_minimal() + theme(
   panel.background = element_rect(fill = "#f5f5f5", color = NA),
   plot.background  = element_rect(fill = "white",   color = NA),
@@ -58,7 +49,7 @@ plot_data <- stage_data |>
   plot.margin = margin(t = 20, r = 20, b = 20, l = 20)
 )
 
-# ---- Vertical main effects plot (Average only) -----------------------------------
+# Plot average differences in total emissions across the three lifestyles.
 p_vert_main <- plot_data |>
   filter(scenario == "average") |>
   ggplot(aes(x = category, y = total, fill = category)) +
@@ -81,8 +72,8 @@ ggsave(file.path(output, "Waterfall_vertical_main.png"), p_vert_main,
        units = "cm", width = 16, height = 12, dpi = 200)
 cat("  Saved: Waterfall_vertical_main.png\n")
 
-# ---- Vertical ESI comparison plot (High vs Low ESI) -------------------------
-# Use grouped bars for ESI stratification
+# Plot grouped bars that compare high and low environmental self-identity for
+# each lifestyle.
 plot_esi_comp <- plot_data |>
   filter(scenario != "average") |>
   select(category, scenario_label, total) |>
