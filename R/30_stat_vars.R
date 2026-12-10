@@ -2,6 +2,11 @@
 # control variables, and lifestyle indicators for the selected participants.
 # Shared functions in `01_utils.R` compute the scores, controls, and target
 # table.
+#
+# Unit of observation:
+#   - `selected_spending`, `selected_emissions`: participant x month x category
+#   - `selected_survey`, `selected_users`, `esi`, `control_data`, `target_data`:
+#     one row per analytical participant
 
 suppressPackageStartupMessages(library(dplyr))
 if (!requireNamespace("psych", quietly = TRUE))

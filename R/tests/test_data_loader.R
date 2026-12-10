@@ -161,13 +161,13 @@ local({
   stopifnot(inherits(err, "error"), !incomplete$USING_REAL_DATA)
   stopifnot(file.rename("broad-category.csv.saved", "broad-category.csv"))
 
-  # Verify that Step 11 produces a warning only when its input file matches the
-  # main file of transactions.
-  master = readLines(file.path(project, "R", "master_analysis.R"), warn = FALSE)
-  first = grep("  if (isTRUE(USING_REAL_DATA) && identical(", master, fixed = TRUE)
-  last = grep('  cat("  Loading recategorized transactions', master, fixed = TRUE) - 1L
+  # Verify that `87_recategorized_robustness.R` produces a warning only when
+  # its input file matches the main file of transactions.
+  recat_script = readLines(file.path(project, "R", "87_recategorized_robustness.R"), warn = FALSE)
+  first = grep("  if (isTRUE(USING_REAL_DATA) && identical(", recat_script, fixed = TRUE)
+  last = grep('  cat("  Loading recategorized transactions', recat_script, fixed = TRUE) - 1L
   stopifnot(length(first) == 1, length(last) == 1)
-  warning_check = parse(text = master[first:last])
+  warning_check = parse(text = recat_script[first:last])
   data_dir = raw
   recat_file = file.path(konsumtion, "full_data_norecats_filters_260121.dta")
   USING_REAL_DATA = TRUE

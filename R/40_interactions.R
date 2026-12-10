@@ -1,6 +1,9 @@
 # Fit the main additive models and the interaction models for emissions and
 # spending. This script writes regression tables, marginal effects, and
 # interaction plots to `output`.
+#
+# Unit of observation:
+#   - `lm_data`, `lm_data_kr`: one row per analytical participant (12-month sums)
 
 suppressPackageStartupMessages({
   library(dplyr); library(ggplot2); library(jtools); library(interactions)

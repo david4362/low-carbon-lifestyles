@@ -7,9 +7,13 @@ library(ggplot2)
 library(dplyr)
 library(tidyr)
 
-if (!exists("output") || !nzchar(output)) output <- "results"
+if (!exists("output") || is.null(output) || !nzchar(output)) output <- "results"
 
-lifestyle_labels <- c("no_car" = "Car-free", "no_flying" = "Flight-free", "no_meat" = "Meat-free")
+lifestyle_labels <- if (exists("LIFESTYLE_DISPLAY_LABELS")) {
+  LIFESTYLE_DISPLAY_LABELS
+} else {
+  c("no_car" = "Car-free", "no_flying" = "Flight-free", "no_meat" = "Meat-free")
+}
 outcome_labels <- c("total" = "Total", "direct" = "Direct", "indirect" = "Indirect")
 
 theme_forest <- function() {

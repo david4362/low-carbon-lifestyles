@@ -12,24 +12,18 @@ if (!exists("selected_aids") || !exists("monthly_emissions"))
 
 cat("\n========== DEFERRED CONSUMPTION ROBUSTNESS TESTS ==========\n\n")
 
-# Exclude participants whose share of spending on transfers to credit cards
-# exceeds the default threshold.
-cc_excluded   <- compute_cc_excluded_aids(monthly_spending, selected_aids, selected_months)
-analysis_aids <- setdiff(selected_aids, cc_excluded)
-cat(sprintf("Analysis sample: N = %d (after cc exclusion of %d)\n",
-            length(analysis_aids), length(cc_excluded)))
+# Use the analytical sample already defined by `20_filter_data.R` and
+# `25_sample_flow.R` (credit-card-share exclusions are already removed).
+analysis_aids <- selected_aids
+cat(sprintf("Analysis sample: N = %d\n", length(analysis_aids)))
 
 ctrl_vars <- ctrl_var_names(control_data)
 sig <- function(p) ifelse(p < .001, "***", ifelse(p < .01, "**", ifelse(p < .05, "*", ifelse(p < .1, ".", ""))))
 
-# Apply caps at the 99th percentile for each category and scale each
+# Apply caps at the 99th percentile for each target category and scale each
 # participant's emissions to an annual rate.
 build_annualised <- function(em_data, month_counts) {
-  cap_targets <- intersect(
-    c(grep("_other\\.co2e$", unique(em_data$category), value = TRUE),
-      p99_target_suffix_co2e),
-    unique(em_data$category)
-  )
+  cap_targets <- p99_target_categories(em_data$category)
   capped <- winsorize_p99(em_data, "co2e", cap_targets)$data
   agg    <- aggregate_person_co2e(capped) |> rename_with(~ paste0(.x, "_raw"), -aid)
 

@@ -1,29 +1,29 @@
-# Run the full analysis pipeline, robustness checks, supplementary figures,
-# and optional copying of exports for the low-carbon lifestyles study. Shared
-# constants are defined in `R/00_constants.R` and shared helper functions are
-# defined in `R/01_utils.R`. All outputs are written to `output/`.
+# Orchestrate the full analysis pipeline, robustness checks, manuscript and SI
+# figures, reviewer audit checks, and optional syncing of exports to `results/`.
+# Shared constants are defined in `R/00_constants.R` and shared helper functions
+# are defined in `R/01_utils.R`. All pipeline outputs are written to `output/`.
 
 # Enable source references so that the loader can resolve its script directory
 # and paths to lookup files.
 options(keep.source = TRUE)
-script_dir <- tryCatch(getSrcDirectory(function(){})[1], error = function(e) NA_character_)
+script_dir <- tryCatch(getSrcDirectory(function() {})[1], error = function(e) NA_character_)
 if (is.na(script_dir) || !nzchar(script_dir)) {
   if (file.exists("R/10_load_data.R")) script_dir <- file.path(getwd(), "R")
   else if (file.exists("10_load_data.R")) script_dir <- getwd()
   else stop("Run from the project directory or source R/master_analysis.R with keep.source = TRUE.")
 }
 
-# Set the working directory to the project root, which contains the CSV files
-# with category lookups, `output/`, and `results/`.
+# Anchor the working directory to the project root, which holds the category
+# lookup CSVs, `output/`, and `results/`.
 CODE_DIR <- normalizePath(file.path(script_dir, ".."), winslash = "/", mustWork = TRUE)
 setwd(CODE_DIR)
 options(konsumtion.code_dir = CODE_DIR)
 
 required_packages <- c(
-  "data.table","dplyr","stringr","purrr","tidyr","readr","haven","readxl","clock",
-  "collapse","zoo","lubridate","ggplot2","jtools","interactions",
-  "stargazer","broom","tidysdm","gt","boot","sandwich","lmtest",
-  "car","gridExtra","patchwork","psych"
+  "data.table", "dplyr", "stringr", "purrr", "tidyr", "readr", "haven", "readxl",
+  "clock", "collapse", "zoo", "lubridate", "ggplot2", "jtools", "interactions",
+  "stargazer", "broom", "tidysdm", "gt", "boot", "sandwich", "lmtest",
+  "gridExtra", "patchwork", "psych"
 )
 missing <- required_packages[!vapply(required_packages, requireNamespace,
                                      quietly = TRUE, FUN.VALUE = logical(1))]
@@ -33,1101 +33,160 @@ invisible(lapply(required_packages, function(p)
 
 cat("====== Starting master analysis ======\n\n")
 
-# Read runtime options for copying results, saving table images, and choosing
-# the data mode.
+# Read runtime options for syncing results, rendering CSV tables as PNGs, and
+# selecting the data source mode.
 SYNC_RESULTS_TO_MANUSCRIPT_DIR <- getOption("lowcarbon.sync_results", TRUE)
 EXPORT_CSV_TABLES_AS_PNG       <- TRUE
 CSV_TABLE_ROWS_PER_PAGE        <- 35
 CSV_TABLE_MAX_PAGES            <- 6
 ANALYSIS_DATA_MODE             <- getOption("lowcarbon.data_mode", "auto")
-if (!ANALYSIS_DATA_MODE %in% c("auto", "mock", "tre"))
+if (!ANALYSIS_DATA_MODE %in% c("auto", "mock", "tre")) {
   stop("lowcarbon.data_mode must be 'auto', 'mock', or 'tre'.")
+}
 
 if (ANALYSIS_DATA_MODE == "mock") {
   Sys.setenv(USE_MOCK_DATA = "1")
-  if (exists("ANALYSIS_MOCK_DATA_FILE") && nzchar(ANALYSIS_MOCK_DATA_FILE))
+  if (exists("ANALYSIS_MOCK_DATA_FILE") && nzchar(ANALYSIS_MOCK_DATA_FILE)) {
     Sys.setenv(MOCK_DATA_FILE = ANALYSIS_MOCK_DATA_FILE)
+  }
 } else if (ANALYSIS_DATA_MODE == "tre") {
-  Sys.setenv(USE_MOCK_DATA = "0"); Sys.unsetenv("MOCK_DATA_FILE")
+  Sys.setenv(USE_MOCK_DATA = "0")
+  Sys.unsetenv("MOCK_DATA_FILE")
 } else {
   Sys.unsetenv("USE_MOCK_DATA")
 }
 cat("Data mode:", ANALYSIS_DATA_MODE, "\n\n")
 
-# Source the constants and helper files directly because `source_R` is
-# defined inside `01_utils.R`.
-.src <- function(f) {
-  for (p in c(file.path("R", f), f)) if (file.exists(p)) { source(p); return(invisible()) }
-  stop("Missing foundation file: ", f)
-}
-.src("00_constants.R")
-.src("01_utils.R")
-
-if (file.exists("02_csv_table_png.R") || file.exists("R/02_csv_table_png.R")) {
+# ---------------------------------------------------------------------------
+# Phase 0: Foundation (constants, shared helpers, table PNG renderer)
+# ---------------------------------------------------------------------------
+source(file.path(CODE_DIR, "R", "00_constants.R"), keep.source = TRUE)
+source(file.path(CODE_DIR, "R", "01_utils.R"),     keep.source = TRUE)
+if (file.exists(file.path(CODE_DIR, "R", "02_csv_table_png.R"))) {
   source_R("02_csv_table_png.R")
 } else {
   EXPORT_CSV_TABLES_AS_PNG <- FALSE
   message("02_csv_table_png.R not found; skipping PNG table export.")
 }
 
-# Step 1 loads the study tables, filters participants, computes variables,
-# and fits the main models.
-cat("--- [1/7] Loading data ---\n")
+# ---------------------------------------------------------------------------
+# Phase 1: Data loading, sample filtering, and variable construction (10-35)
+# ---------------------------------------------------------------------------
+cat("--- [10] Loading data ---\n")
 source_R("10_load_data.R")
-if (ANALYSIS_DATA_MODE == "tre" && !isTRUE(get0("USING_REAL_DATA", ifnotfound = FALSE)))
+if (ANALYSIS_DATA_MODE == "tre" && !isTRUE(get0("USING_REAL_DATA", ifnotfound = FALSE))) {
   stop("TRE mode requires the real loader; the local fallback cannot be used.")
-# Reset the working directory to the project root so that later scripts and
-# output paths resolve consistently.
-if (!is.null(getOption("konsumtion.code_dir"))) setwd(getOption("konsumtion.code_dir"))
+}
 if (!exists("output") || is.null(output) || !nzchar(output)) output <- "output"
 dir.create(output, recursive = TRUE, showWarnings = FALSE)
 cat(sprintf("  Users: %d | Transactions: %d | Survey: %d | Income records: %d\n",
             nrow(users), nrow(transactions), nrow(survey), nrow(monthly_incomes)))
 cat("\n  Sample structure (randomsample values):\n")
-print(table(users$randomsample, useNA = "always")); cat("\n")
+print(table(users$randomsample, useNA = "always"))
+cat("\n")
 
-cat("--- [2/7] Filtering data ---\n")
+cat("--- [20] Filtering data ---\n")
 source_R("20_filter_data.R")
-output_dir       <- output
-sample_flow_data <- filtered
-n_starting       <- length(unique(users$aid))
-cat(sprintf("  Selected aids: %d | Month-user pairs: %d\n",
-            length(selected_aids), nrow(selected_months)))
 
-# Exclude participants whose share of spending on transfers to credit cards
-# exceeds the default threshold.
-n_before_cc <- length(selected_aids)
-cc_excluded_aids <- compute_cc_excluded_aids(monthly_spending, selected_aids,
-                                             selected_months, CC_SHARE_THRESHOLD_DEFAULT)
-cat(sprintf("  Credit card share > %.0f%%: excluding %d (%.1f%%)\n",
-            CC_SHARE_THRESHOLD_DEFAULT * 100, length(cc_excluded_aids),
-            100 * length(cc_excluded_aids) / length(selected_aids)))
-selected_aids <- setdiff(selected_aids, cc_excluded_aids)
-cat(sprintf("  Remaining sample after cc exclusion: %d\n", length(selected_aids)))
+cat("--- [25] Credit-card exclusion and sample flow ---\n")
+source_R("25_sample_flow.R")
 
-cat("--- [3/7] Building statistical variables ---\n")
+cat("--- [30] Building statistical variables ---\n")
 source_R("30_stat_vars.R")
 cat(sprintf("  Control variables: %d | ESI Cronbach's alpha: %.3f\n",
             ncol(control_data) - 1, env_alpha$total$raw_alpha))
 
-# Cap annual totals in target categories at the 99th percentile.
-.caps <- apply_p99_caps(selected_emissions, selected_spending, output)
-selected_emissions <- .caps$emissions
-selected_spending  <- .caps$spending
-cat(sprintf("  P99 caps applied to %d categories. Capped: %d (co2e), %d (kr)\n",
-            length(.caps$target_categories_co2e),
-            .caps$n_capped_co2e, .caps$n_capped_kr))
+cat("--- [32] Applying P99 category caps ---\n")
+source_R("32_apply_p99_caps.R")
 
-cat("--- [4/7] Running interaction regressions ---\n")
+cat("--- [35] Descriptive tables, ESI diagnostics, and KS tests ---\n")
+source_R("35_descriptives.R")
+
+# ---------------------------------------------------------------------------
+# Phase 2: Main models, benchmarks, and manuscript figures (40-70)
+# ---------------------------------------------------------------------------
+cat("--- [40] Running additive and interaction regressions ---\n")
 source_R("40_interactions.R")
-cat("--- [5/7] Running category regressions ---\n")
+
+cat("--- [50] Running category regressions ---\n")
 source_R("50_regressions.R")
-cat("--- [6/7] Waterfall plots will be created after the benchmark and baselines ---\n")
-cat("--- [7/7] Creating S7 plots ---\n")
-output <- output_dir
+
+cat("--- [55] Computing re-spending benchmark and non-adopter baselines ---\n")
+source_R("55_benchmark_baselines.R")
+
+cat("--- [60] Creating waterfall plots ---\n")
+source_R("60_waterfall.R")
+
+cat("--- [70] Creating S7 category waterfall plots ---\n")
 source_R("70_S7.R")
-output <- output_dir
-cat("\n====== Main pipeline complete ======\nResults saved to:", output, "\n\n")
 
-# Step 2 builds the sequential table of sample counts and saves it to
-# `sample_flow.csv`.
-cat("--- Step 2: Sample Flow ---\n")
-filter_labels <- c(
-  "valid_aids_adults"            = "Household with >1 adult",
-  "valid_aids_consecutivemonths" = "<12 consecutive qualifying months",
-  "valid_aids_income"            = "Missing income linkage in selected months",
-  "valid_aids_min_income"        = "Insufficient mean income (legacy filter)",
-  "random_sample"                = "Not in random sample",
-  "not_vegan"                    = "Vegan diet",
-  "not_seperate_house"           = "Lives in separate house",
-  "not_unknown_edu"              = "Unknown education level",
-  "all_aids"                     = "Missing data across sources"
-)
-flow_order <- names(sample_flow_data)
-all_ids <- unique(users$aid); current_ids <- all_ids
-flow_table <- data.frame(
-  Filter = flow_order,
-  N_excluded_step = integer(length(flow_order)),
-  N_remaining     = integer(length(flow_order))
-)
-for (i in seq_along(flow_order)) {
-  next_ids <- intersect(current_ids,
-                        setdiff(all_ids, sample_flow_data[[flow_order[i]]]))
-  flow_table$N_excluded_step[i] <- length(setdiff(current_ids, next_ids))
-  flow_table$N_remaining[i]     <- length(next_ids)
-  current_ids <- next_ids
-}
-flow_table$Description <- filter_labels[flow_table$Filter]
-flow_table <- rbind(flow_table, data.frame(
-  Filter = "credit_card_share",
-  N_excluded_step = n_before_cc - length(selected_aids),
-  N_remaining = length(selected_aids),
-  Description = sprintf("Credit-card-transfer share above %.0f%%", 100 * CC_SHARE_THRESHOLD_DEFAULT)
-))
-cat("  Starting N:", n_starting, "\n"); print(flow_table)
-write.csv(flow_table, file.path(output, "sample_flow.csv"), row.names = FALSE)
-cat("  Saved: sample_flow.csv\n\n")
+# ---------------------------------------------------------------------------
+# Phase 3: Robustness checks and sensitivity analyses (80-89, B3)
+# ---------------------------------------------------------------------------
+cat("--- [80] Deferred consumption (extended window) tests ---\n")
+source_R("80_deferred_consumption_tests.R")
 
-# Step 3 computes descriptive tables for the analytical sample and saves them
-# to `output`.
-cat("--- Step 3: Table 1 ---\n")
-income_monthly_selected <- monthly_incomes |>
-  filter(aid %in% selected_aids) |>
-  group_by(aid, date) |>
-  summarise(income = sum(income, na.rm = TRUE), .groups = "drop") |>
-  semi_join(selected_months, by = c("aid", "date")) |>
-  group_by(aid) |>
-  summarise(monthly_income_selected_months = mean(income, na.rm = TRUE), .groups = "drop")
+cat("--- [81] Equivalence (TOST) and income x lifestyle tests ---\n")
+source_R("81_equivalence_income_tests.R")
 
-person_emissions <- aggregate_person_co2e(selected_emissions) |>
-  transmute(aid, total_co2e = total)
-person_spending  <- selected_spending  |> filter(!(category %in% non_cost_categories)) |>
-  group_by(aid) |> summarise(total_kr = sum(kr, na.rm = TRUE), .groups = "drop")
-person_months    <- selected_months    |> group_by(aid) |>
-  summarise(n_months = n(), .groups = "drop")
+cat("--- [82] Connected bank-account coverage robustness ---\n")
+source_R("82_account_coverage.R")
 
-desc_data <- target_data |>
-  left_join(person_emissions, by = "aid") |>
-  left_join(person_spending,  by = "aid") |>
-  left_join(person_months,    by = "aid") |>
-  left_join(income_monthly_selected, by = "aid") |>
-  mutate(monthly_income = monthly_income_selected_months,
-         monthly_co2e   = total_co2e / n_months,
-         monthly_kr     = total_kr   / n_months)
+cat("--- [83] Uncategorized-threshold sensitivity (full reselection) ---\n")
+source_R("83_uncategorized_sensitivity.R")
 
-cat("  N =", nrow(desc_data),
-    "| Months/person:", round(mean(desc_data$n_months), 1),
-    "+/-", round(sd(desc_data$n_months), 1), "\n")
-for (lf in LIFESTYLES)
-  cat(sprintf("  %s: %d (%.1f%%)\n", lf,
-              sum(desc_data[[lf]]), 100 * mean(desc_data[[lf]])))
+cat("--- [84] Lifestyle IPW and sampling-frame IPW robustness ---\n")
+source_R("84_ipw_robustness.R")
 
-table1_continuous <- data.frame(
-  Variable = c("Monthly CO2e (kg)","Monthly spending (SEK)",
-               "Monthly income (SEK, SCB selected months)","ESI score","N months"),
-  Mean   = c(mean(desc_data$monthly_co2e), mean(desc_data$monthly_kr),
-             mean(desc_data$monthly_income_selected_months, na.rm = TRUE),
-             mean(desc_data$esi, na.rm = TRUE), mean(desc_data$n_months)),
-  SD     = c(sd(desc_data$monthly_co2e), sd(desc_data$monthly_kr),
-             sd(desc_data$monthly_income_selected_months, na.rm = TRUE),
-             sd(desc_data$esi, na.rm = TRUE), sd(desc_data$n_months)),
-  Median = c(median(desc_data$monthly_co2e), median(desc_data$monthly_kr),
-             median(desc_data$monthly_income_selected_months, na.rm = TRUE),
-             median(desc_data$esi, na.rm = TRUE), median(desc_data$n_months))
-)
-table1_categorical <- data.frame(
-  Variable = c(paste0("Sex: ",  names(table(desc_data$sex))),
-               paste0("Age: ",  names(table(desc_data$age_group))),
-               paste0("Edu: ",  names(table(desc_data$education))),
-               "Car-free","Flight-free","Meat-free"),
-  N = c(as.numeric(table(desc_data$sex)),
-        as.numeric(table(desc_data$age_group)),
-        as.numeric(table(desc_data$education)),
-        sum(desc_data$no_car), sum(desc_data$no_flying), sum(desc_data$no_meat)),
-  Percent = round(c(
-    as.numeric(prop.table(table(desc_data$sex))) * 100,
-    as.numeric(prop.table(table(desc_data$age_group))) * 100,
-    as.numeric(prop.table(table(desc_data$education))) * 100,
-    mean(desc_data$no_car) * 100, mean(desc_data$no_flying) * 100,
-    mean(desc_data$no_meat) * 100), 1)
-)
-write.csv(table1_continuous,  file.path(output, "table1_continuous.csv"),  row.names = FALSE)
-write.csv(table1_categorical, file.path(output, "table1_categorical.csv"), row.names = FALSE)
+cat("--- [85] Income-quartile and major-city 3-way interactions ---\n")
+source_R("85_subgroup_sensitivity.R")
 
-control_descriptives <- desc_data |> summarise(
-  N = n(),
-  female_share        = mean(sex == "female", na.rm = TRUE),
-  age_18_29           = mean(age_group == "18-29", na.rm = TRUE),
-  age_30_44           = mean(age_group == "30-44", na.rm = TRUE),
-  age_45_65           = mean(age_group == "45-65", na.rm = TRUE),
-  age_65_plus         = mean(age_group == "65+",   na.rm = TRUE),
-  edu_grundskola      = mean(education == "Grundskola", na.rm = TRUE),
-  edu_gymnasium       = mean(education == "Gymnasium",  na.rm = TRUE),
-  edu_postsec_lt2     = mean(education == "Eftergymnasial <2 år",  na.rm = TRUE),
-  edu_postsec_ge2     = mean(education == "Eftergymnasial >=2 år", na.rm = TRUE),
-  edu_forskare        = mean(education == "Forskare",   na.rm = TRUE),
-  no_children_share   = mean(no_children, na.rm = TRUE),
-  separate_house_share= mean(separate_house, na.rm = TRUE),
-  major_city_share    = mean(major_city, na.rm = TRUE),
-  pop_density_log_centered_mean = mean(pop_density_log_centered, na.rm = TRUE),
-  pop_density_log_centered_sd   = sd(pop_density_log_centered, na.rm = TRUE),
-  income_selected_mean = mean(monthly_income_selected_months, na.rm = TRUE),
-  income_selected_sd   = sd(monthly_income_selected_months, na.rm = TRUE)
-)
-write.csv(
-  control_descriptives |> pivot_longer(everything(), names_to = "measure", values_to = "value"),
-  file.path(output, "table4_controls_descriptives.csv"), row.names = FALSE
-)
-cat("  Saved: table1_continuous.csv, table1_categorical.csv, table4_controls_descriptives.csv\n\n")
+cat("--- [86] P99 winsorization sensitivity ladder ---\n")
+source_R("86_p99_ladder.R")
 
-# Count overlap across the three lifestyle groups and create the Venn
-# diagram.
+cat("--- [87] Recategorized transactions robustness ---\n")
+source_R("87_recategorized_robustness.R")
+
+cat("--- [88] Green-sample replication ---\n")
+source_R("88_green_sample.R")
+
+cat("--- [89] Diet-definition robustness ---\n")
+source_R("89_diet_definitions.R")
+
+cat("--- [B3] Re-spending benchmark bootstrap ---\n")
+source_R("B3_benchmark_bootstrap.R")
+
+# ---------------------------------------------------------------------------
+# Phase 4: SI diagnostics, supplementary figures, overlap, and audit (90-96)
+# ---------------------------------------------------------------------------
+cat("--- [90] SI residual diagnostics and HTML tables ---\n")
+source_R("90_SI.R")
+
+cat("--- [91] Continuous ESI interaction plot ---\n")
+source_R("91_interaction_plot.R")
+
+cat("--- [92] Category decomposition by ESI plot ---\n")
+source_R("92_category_decomposition_esi.R")
+
+cat("--- [93] SI coefficient and sensitivity forest plots ---\n")
+source_R("93_si_figures.R")
+
+cat("--- [95] Lifestyle overlap tables and Venn diagram ---\n")
 source_R("95_lifestyle_overlap.R")
 
-# Step 4 prints reliability diagnostics for environmental self-identity and
-# plots its distribution.
-cat("--- Step 4: ESI Diagnostics ---\n")
-cat(sprintf("  Cronbach's alpha (3 items): %.3f\n", env_alpha$total$raw_alpha))
-cat(sprintf("    Drop array3_8:  %.3f\n", env_alpha_no8$total$raw_alpha))
-cat(sprintf("    Drop array3_9:  %.3f\n", env_alpha_no9$total$raw_alpha))
-cat(sprintf("    Drop array3_11: %.3f\n", env_alpha_no11$total$raw_alpha))
-print(env_fa$loadings)
-cat(sprintf("  Variance explained: %.1f%%\n\n  ESI by lifestyle:\n",
-            env_fa$Vaccounted[2, 1] * 100))
-for (lf in LIFESTYLES) {
-  ad <- desc_data[desc_data[[lf]] == TRUE,  "esi", drop = TRUE]
-  na <- desc_data[desc_data[[lf]] == FALSE, "esi", drop = TRUE]
-  ad <- ad[is.finite(ad)]; na <- na[is.finite(na)]
-  pv <- if (length(ad) >= 2 && length(na) >= 2)
-    tryCatch(t.test(ad, na)$p.value, error = function(e) NA_real_) else NA_real_
-  cat(sprintf("    %s: adopters %.2f (n=%d), non-adopters %.2f (n=%d), p=%s\n",
-              lf, mean(ad), length(ad), mean(na), length(na),
-              if (is.na(pv)) "NA" else sprintf("%.4f", pv)))
-}
-ggsave(file.path(output, "esi_distribution.png"),
-       ggplot(desc_data |> filter(is.finite(esi)), aes(x = esi)) +
-         geom_histogram(bins = 30, fill = "steelblue", color = "white", alpha = 0.8) +
-         theme_minimal() + labs(x = "ESI score (standardised)", y = "Count"),
-       width = 16, height = 10, units = "cm")
-cat("  Saved: esi_distribution.png\n\n")
-
-# Step 5 compares distributions of indirect residuals between adopters and
-# non-adopters with Kolmogorov-Smirnov tests.
-cat("--- Step 5: Distributional Analysis ---\n")
-ctrl_vars <- ctrl_var_names(control_data)
-person_indirect <- aggregate_person_co2e(selected_emissions) |>
-  transmute(aid,
-            indirect_car    = indirect_no_car,
-            indirect_flying = indirect_no_flying,
-            indirect_meat   = indirect_no_meat) |>
-  left_join(target_data, by = "aid")
-
-ks_results <- tibble()
-for (lf in LIFESTYLES) {
-  iv <- paste0("indirect_", sub("no_", "", lf))
-  m <- lm(as.formula(paste(iv, "~", paste(ctrl_vars, collapse = "+"))),
-          data = person_indirect, na.action = na.exclude)
-  person_indirect$resid_indirect <- residuals(m)
-  ad <- person_indirect$resid_indirect[person_indirect[[lf]] %in% TRUE &
-                                       is.finite(person_indirect$resid_indirect)]
-  na <- person_indirect$resid_indirect[person_indirect[[lf]] %in% FALSE &
-                                       is.finite(person_indirect$resid_indirect)]
-  if (length(ad) > 1 && length(na) > 1) {
-    k <- ks.test(ad, na)
-    sa <- round(100 * mean(ad > 0), 1); sn <- round(100 * mean(na > 0), 1)
-    ks_results <- bind_rows(ks_results, tibble(
-      Lifestyle = lf, KS_D = round(k$statistic, 4),
-      KS_p = format.pval(k$p.value, digits = 4),
-      Mean_adopters = round(mean(ad), 1), Mean_nonadopters = round(mean(na), 1),
-      Median_adopters = round(median(ad), 1), Median_nonadopters = round(median(na), 1),
-      Share_positive_adopters = sa, Share_positive_nonadopters = sn))
-    cat(sprintf("  %s: KS D = %.4f, p = %s | %%positive: adopters=%.1f%%, non-adopters=%.1f%%\n",
-                lf, k$statistic, format.pval(k$p.value), sa, sn))
-  }
-}
-write.csv(ks_results, file.path(output, "distributional_ks_tests.csv"), row.names = FALSE)
-cat("  Saved: distributional_ks_tests.csv\n\n")
-
-# Step 6 re-estimates the interaction models with inverse probability weights
-# for lifestyle adoption.
-cat("--- Step 6: IPW Robustness ---\n")
-ipw_results <- tibble()
-for (lf in LIFESTYLES) {
-  ps_data <- target_data |> filter(!is.na(esi))
-  ps_formula <- as.formula(paste(lf, "~", paste(ctrl_vars, collapse = "+")))
-  ps_data <- ps_data[complete.cases(ps_data[, all.vars(ps_formula), drop = FALSE]), , drop = FALSE]
-  ps_model <- tryCatch(
-    glm(ps_formula, data = ps_data, family = binomial("logit")),
-    error = function(e) { cat("  Warning: PS model failed for", lf, "\n"); NULL })
-  if (is.null(ps_model)) next
-  ps    <- predict(ps_model, type = "response")
-  treat <- as.logical(ps_data[[lf]])
-  w     <- ifelse(treat, 1 / ps, 1 / (1 - ps))
-  w     <- pmin(w, quantile(w, 0.99, na.rm = TRUE)); w <- w / mean(w)
-
-  focal_field <- lifestyle_focal_co2e[[lf]]$field
-  focal_value <- lifestyle_focal_co2e[[lf]]$value
-  ipw_em <- selected_emissions |> group_by(aid) |>
-    summarise(
-      total_co2e    = sum(co2e),
-      direct_co2e   = sum(co2e[.data[[focal_field]] == focal_value]),
-      indirect_co2e = sum(co2e[.data[[focal_field]] != focal_value]),
-      .groups = "drop"
-    ) |>
-    inner_join(ps_data |> mutate(ipw = w), by = "aid")
-
-  for (dv in c("total_co2e", "direct_co2e", "indirect_co2e")) {
-    rb <- fit_robust(make_interaction_formula(dv, lf, ctrl_vars), ipw_em, weights = ipw_em$ipw)
-    ipw_results <- bind_rows(ipw_results,
-      tibble(lifestyle = lf,
-             model = if (dv == "total_co2e") "Total (IPW)" else if (dv == "direct_co2e") "Direct (IPW)" else "Indirect (IPW)",
-             variable = rb$variable,
-             estimate = rb$estimate, stderr = rb$stderr, t = rb$t, p = rb$p))
-  }
-  cat(sprintf("  %s: treated wt = %.2f, control wt = %.2f\n",
-              lf, mean(w[treat]), mean(w[!treat])))
-}
-write.csv(ipw_results, file.path(output, "ipw_robustness.csv"), row.names = FALSE)
-cat("  Saved: ipw_robustness.csv\n\n")
-
-# Step 6b weights the analytical sample by the inverse probability of
-# inclusion from `sampling_frame`. Weights are trimmed at the 99th percentile
-# and scaled to a mean of 1.
-cat("--- Step 6b: Sampling IPW (representativeness) ---\n")
-
-if (!exists("sampling_frame") || !is.data.frame(sampling_frame)) {
-  # Stop with an error in TRE mode when `sampling_frame` is absent instead of
-  # skipping the weighted models.
-  if (isTRUE(get0("USING_REAL_DATA", ifnotfound = FALSE))) {
-    stop("STOP (Step 6b): real-data run but `sampling_frame` is missing.\n",
-         "  The sampling-IPW robustness table (SI Table 'tab:sampling_ipw') would\n",
-         "  otherwise be SILENTLY SKIPPED, leaving STALE numbers in the export.\n",
-         "  Fix: check that the project-local loader builds `sampling_frame`\n",
-         "  with columns (aid, postort, age, gender, randomsample), then re-run.\n",
-         "  See TRE_REVIEW_RUNBOOK.md for the preflight check.")
-  }
-  cat("  Skipping: sampling_frame not available (mock mode).\n\n")
-} else {
-
-sframe_raw <- as_tibble(sampling_frame)
-if ("efid" %in% names(sframe_raw) && !"aid" %in% names(sframe_raw))
-  sframe_raw <- sframe_raw |> rename(aid = efid)
-needed_cols <- c("aid", "postort", "age", "gender", "randomsample")
-missing_cols <- setdiff(needed_cols, names(sframe_raw))
-if (length(missing_cols) > 0)
-  stop("Sampling frame missing required columns: ",
-       paste(missing_cols, collapse = ", "))
-
-sframe <- sframe_raw |>
-  mutate(
-    gender = haven::as_factor(gender) |> as.character(),
-    gender = case_when(
-      gender %in% c("man","male","Man","Male") ~ "male",
-      gender %in% c("woman","female","kvinna","Woman","Female","Kvinna") ~ "female",
-      TRUE ~ NA_character_
-    ),
-    postort = as.character(haven::as_factor(postort)),
-    age     = as.numeric(age),
-    analyzed = as.integer(aid %in% selected_aids)
-  ) |>
-  left_join(.age_group_table(), by = "age") |>
-  mutate(
-    major_city = postort %in% c("Göteborg", "Malmö", "Stockholm",
-                                "GÖTEBORG", "MALMÖ", "STOCKHOLM")
-  )
-
-if (!"aid" %in% names(sframe))
-  stop("Sampling frame must contain 'aid' to identify analyzed individuals.")
-
-# Count how many analyzed participants each filter removes from the frame.
-.step_drops <- function(df, mask, label) {
-  n0  <- sum(df$analyzed)
-  n1  <- sum(df$analyzed & mask, na.rm = TRUE)
-  if (n0 - n1 > 0)
-    cat(sprintf("    [filter] %-30s drops %d analyzed (%d -> %d)\n",
-                label, n0 - n1, n0, n1))
-  df[which(mask), , drop = FALSE]
-}
-sframe <- .step_drops(sframe, sframe$randomsample == 1 | sframe$analyzed == 1,
-                      "randomsample == 1")
-sframe <- .step_drops(sframe, !is.na(sframe$age),     "non-NA age")
-sframe <- .step_drops(sframe, !is.na(sframe$gender),  "non-NA gender")
-sframe <- .step_drops(sframe, !is.na(sframe$postort), "non-NA postort")
-sframe <- .step_drops(sframe, !is.na(sframe$age_group) & sframe$age_group != "<18",
-                      "age_group >= 18")
-sframe <- sframe |>
-  mutate(
-    gender    = .set_reference_factor(gender, "male", c("male", "female")),
-    age_group = .set_reference_factor(age_group, "45-65",
-                                      c("45-65", "18-29", "30-44", "65+"))
-  )
-
-n_frame    <- nrow(sframe)
-n_analyzed <- sum(sframe$analyzed)
-n_target   <- length(intersect(sframe_raw$aid, selected_aids))
-cat(sprintf("  Random-invitation frame: N = %d | analyzed = %d (%.2f%%)\n",
-            n_frame, n_analyzed, 100 * n_analyzed / n_frame))
-if (n_analyzed < n_target)
-  cat(sprintf("  NOTE: %d of %d analyzed individuals in the sampling frame were dropped above.\n",
-              n_target - n_analyzed, n_target))
-
-ps_fit <- glm(analyzed ~ age_group + gender + major_city,
-              data = sframe, family = binomial("logit"))
-sframe$ps <- predict(ps_fit, type = "response")
-
-# Summarize observed and predicted probabilities of selection across
-# demographic cells.
-cell_balance <- sframe |>
-  group_by(age_group, gender, major_city) |>
-  summarise(n_frame = n(), n_analyzed = sum(analyzed),
-            raw_pr  = mean(analyzed),
-            mean_ps = mean(ps), .groups = "drop") |>
-  arrange(desc(n_frame))
-write.csv(cell_balance,
-          file.path(output, "sampling_ipw_cell_balance.csv"),
-          row.names = FALSE)
-
-# Compute trimmed sampling weights for the analyzed participants.
-sw_tbl <- sframe |>
-  filter(analyzed == 1) |>
-  transmute(aid, ps, sw_raw = 1 / ps)
-q99 <- quantile(sw_tbl$sw_raw, 0.99, na.rm = TRUE)
-sw_tbl <- sw_tbl |>
-  mutate(sw_trimmed = pmin(sw_raw, q99),
-         sw         = sw_trimmed / mean(sw_trimmed, na.rm = TRUE))
-cat(sprintf("  Weights: min = %.2f, median = %.2f, mean = %.2f, max = %.2f, P99 trim = %.2f\n",
-            min(sw_tbl$sw), median(sw_tbl$sw), mean(sw_tbl$sw),
-            max(sw_tbl$sw), q99))
-cat(sprintf("  Effective sample size (Kish): %.0f / %d\n",
-            sum(sw_tbl$sw)^2 / sum(sw_tbl$sw^2), nrow(sw_tbl)))
-
-write.csv(sw_tbl, file.path(output, "sampling_ipw_weights.csv"),
-          row.names = FALSE)
-
-# Refit the nine interaction models using the sampling weights.
-sipw_person_co2e <- aggregate_person_co2e(selected_emissions) |>
-  inner_join(target_data, by = "aid") |>
-  inner_join(sw_tbl |> select(aid, sw), by = "aid")
-
-sipw_results <- run_lifestyle_models(sipw_person_co2e, ctrl_vars,
-                                     weights = sipw_person_co2e$sw)
-write.csv(sipw_results,
-          file.path(output, "robustness_sampling_ipw.csv"),
-          row.names = FALSE)
-
-# Compare the weighted estimates against the unweighted estimates from the
-# main interaction models.
-unw <- read.csv(file.path(output, "interaction regressions co2e.csv")) |>
-  select(model_name, term, estimate_unw = estimate, p_unw = p.value)
-outcome_to_model <- list(
-  "no_car"    = list(total = "Total emissions Car ownership",
-                     direct = "Direct emissions Car ownership",
-                     indirect = "Indirect emissions Car ownership"),
-  "no_flying" = list(total = "Total emissions Air travel",
-                     direct = "Direct emissions Air travel",
-                     indirect = "Indirect emissions Air travel"),
-  "no_meat"   = list(total = "Total emissions Diet",
-                     direct = "Direct emissions Diet",
-                     indirect = "Indirect emissions Diet")
-)
-sipw_compare <- sipw_results |>
-  mutate(
-    outcome_kind = case_when(outcome == "total" ~ "total",
-                             grepl("^direct_",   outcome) ~ "direct",
-                             grepl("^indirect_", outcome) ~ "indirect"),
-    model_name = vapply(seq_len(n()), function(i)
-      outcome_to_model[[lifestyle[i]]][[outcome_kind[i]]], character(1))
-  ) |>
-  rename(term = variable, estimate_ipw = estimate, p_ipw = p) |>
-  inner_join(unw, by = c("model_name", "term")) |>
-  filter(term_is_lifestyle(term)) |>
-  mutate(
-    delta_abs = estimate_ipw - estimate_unw,
-    delta_pct = ifelse(abs(estimate_unw) > 0,
-                       100 * delta_abs / abs(estimate_unw), NA_real_),
-    sign_flip = sign(estimate_ipw) != sign(estimate_unw),
-    sig_flip  = (p_unw < 0.05) != (p_ipw < 0.05)
-  ) |>
-  select(lifestyle, model_name, term,
-         estimate_unw, estimate_ipw, delta_abs, delta_pct,
-         p_unw, p_ipw, sign_flip, sig_flip)
-write.csv(sipw_compare,
-          file.path(output, "robustness_sampling_ipw_summary.csv"),
-          row.names = FALSE)
-
-n_sign <- sum(sipw_compare$sign_flip, na.rm = TRUE)
-n_sig  <- sum(sipw_compare$sig_flip,  na.rm = TRUE)
-max_d  <- max(abs(sipw_compare$delta_pct), na.rm = TRUE)
-cat(sprintf("  Headline vs. unweighted: sign_flip=%d, sig_flip=%d, max|delta|=%.0f%%\n",
-            n_sign, n_sig, max_d))
-cat("  Saved: sampling_ipw_weights.csv, sampling_ipw_cell_balance.csv,\n")
-cat("         robustness_sampling_ipw.csv, robustness_sampling_ipw_summary.csv\n")
-
-rm(sframe_raw, sframe, ps_fit, sw_tbl, sipw_person_co2e, sipw_results,
-   unw, sipw_compare, cell_balance)
-gc()
-cat("\n")
-
-}
-
-# Step 7 computes the benchmark for proportional re-spending from direct
-# spending differences in the additive models and indirect carbon intensity
-# among non-adopters.
-cat("--- Step 7: Proportional Re-spending Benchmark ---\n")
-# Read coefficients from the additive models for consistency with the main
-# text, and use interaction coefficients only if the additive export is absent.
-.read_headline_coefs <- function(value) {
-  add_path <- file.path(output, sprintf("additive regressions %s.csv", value))
-  int_path <- file.path(output, sprintf("interaction regressions %s.csv", value))
-  path <- if (file.exists(add_path)) add_path else int_path
-  if (!file.exists(add_path))
-    cat(sprintf("  NOTE: additive regressions %s.csv not found; using interaction coefficients for benchmark\n", value))
-  read.csv(path) |> select(-any_of("X"))
-}
-lm_coefs_co2e <- .read_headline_coefs("co2e")
-lm_coefs_kr   <- .read_headline_coefs("kr")
-
-.coef_pull <- function(df, model_pat) df |>
-  filter(grepl(model_pat, model_name),
-         grepl("no_car|no_flying|no_meat", term),
-         !grepl("esi", term)) |>
-  mutate(lifestyle = case_when(grepl("car",    term) ~ "no_car",
-                               grepl("flying", term) ~ "no_flying",
-                               grepl("meat",   term) ~ "no_meat"))
-
-direct_kr_reduction <- .coef_pull(lm_coefs_kr,   "Direct")
-indirect_co2e_obs   <- .coef_pull(lm_coefs_co2e, "Indirect")
-
-intensity_data <- selected_spending |>
-  filter(!category %in% non_purchase_categories) |>
-  group_by(aid) |>
-  summarise(indirect_car_kr    = sum(kr[broad_category != "Car_Public_kr"]),
-            indirect_flying_kr = sum(kr[broad_category != "Aviation_LDT_kr"]),
-            indirect_meat_kr   = sum(kr[category       != "groceries.kr"]),
-            .groups = "drop") |>
-  left_join(
-    selected_emissions |> group_by(aid) |>
-      summarise(indirect_car_co2e    = sum(co2e[broad_category != "Car_Public_co2e"]),
-                indirect_flying_co2e = sum(co2e[broad_category != "Aviation_LDT_co2e"]),
-                indirect_meat_co2e   = sum(co2e[category       != "groceries.co2e"]),
-                .groups = "drop"), by = "aid") |>
-  left_join(target_data |> select(aid, no_car, no_flying, no_meat), by = "aid")
-
-benchmark_table <- data.frame()
-for (lf in LIFESTYLES) {
-  s <- sub("no_", "", lf)
-  na <- intensity_data[!is.na(intensity_data[[lf]]) & !intensity_data[[lf]], ]
-  intensity <- sum(na[[paste0("indirect_", s, "_co2e")]]) /
-               sum(na[[paste0("indirect_", s, "_kr")]])
-  dv <- direct_kr_reduction |> filter(lifestyle == lf) |> pull(estimate)
-  ov <- indirect_co2e_obs   |> filter(lifestyle == lf) |> pull(estimate)
-  ds <- if (length(dv) > 0) -dv[[1]] else NA_real_
-  obs <- if (length(ov) > 0) ov[[1]] else NA_real_
-  pred <- ds * intensity
-  benchmark_table <- rbind(benchmark_table, data.frame(
-    Lifestyle = lf,
-    Direct_saving_SEK     = round(ds, 0),
-    CO2e_per_SEK_indirect = round(intensity, 4),
-    Predicted_rebound_kg  = round(pred, 0),
-    Observed_indirect_kg  = round(obs, 0),
-    Gap_kg                = round(obs - pred, 0)))
-  cat(sprintf("  %s: direct %d SEK | benchmark %+d kg | observed %+d kg | gap %+d kg\n",
-              lf, round(ds), round(pred), round(obs), round(obs - pred)))
-}
-write.csv(benchmark_table, file.path(output, "rebound_benchmark.csv"), row.names = FALSE)
-cat("  Saved: rebound_benchmark.csv\n\n")
-
-# Step 7b computes raw and model-predicted baseline footprints for
-# non-adopters at zero environmental self-identity.
-cat("--- Step 7b: Non-adopter baseline footprints ---\n")
-lifestyle_map <- list(
-  no_car    = list(label = "Car owners",  model = "Total emissions Car ownership"),
-  no_flying = list(label = "Flyers",      model = "Total emissions Air travel"),
-  no_meat   = list(label = "Meat eaters", model = "Total emissions Diet")
-)
-non_adopter_baselines <- data.frame()
-# Construct one reference row for prediction from the data frame of a fitted
-# model. Set factors to their first level, logicals to `FALSE`, characters to
-# their first sorted value, and numeric columns to their sample mean.
-.typical_row <- function(model) {
-  mf  <- model$model
-  rsp <- all.vars(formula(model))[1]
-  preds <- setdiff(names(mf), rsp)
-  out <- lapply(preds, function(nm) {
-    v <- mf[[nm]]
-    if      (is.factor(v))    factor(levels(v)[1], levels = levels(v))
-    else if (is.logical(v))   FALSE
-    else if (is.character(v)) sort(unique(v))[1]
-    else                       mean(v, na.rm = TRUE)
-  })
-  names(out) <- preds
-  as.data.frame(out, stringsAsFactors = FALSE)
-}
-for (lf in names(lifestyle_map)) {
-  info <- lifestyle_map[[lf]]
-  na_data <- aggregate_person_co2e(selected_emissions) |>
-    transmute(aid, annual_co2e = total) |>
-    left_join(target_data |> select(aid, all_of(lf)), by = "aid") |>
-    filter(.data[[lf]] == FALSE)
-  raw_mean <- mean(na_data$annual_co2e, na.rm = TRUE)
-  mod      <- lm_models[[info$model]]
-  pred_row <- .typical_row(mod)
-  if (lf %in% names(pred_row))    pred_row[[lf]] <- FALSE
-  if ("esi" %in% names(pred_row)) pred_row[["esi"]] <- 0
-  pm <- predict(mod, newdata = pred_row)[[1]]
-  non_adopter_baselines <- rbind(non_adopter_baselines, data.frame(
-    lifestyle = lf, group_label = info$label, n = nrow(na_data),
-    raw_mean_co2e = round(raw_mean, 0), predicted_mean_co2e = round(pm, 0),
-    predicted_co2e_t = pm / 1000))
-  cat(sprintf("  %s (N=%d): raw %d kg, predicted at ESI=0 = %d kg (%.1ft)\n",
-              info$label, nrow(na_data), round(raw_mean), round(pm), pm / 1000))
-}
-write.csv(non_adopter_baselines,
-          file.path(output, "non_adopter_baselines.csv"), row.names = FALSE)
-cat("  Saved: non_adopter_baselines.csv\n\n")
-
-# Run the waterfall scripts after the benchmark and baseline exports are
-# written.
-cat("--- Creating waterfall plots ---\n")
-output <- output_dir
-source_R("60_waterfall.R")
-source_R("61_waterfall_vertical.R")
-cat("\n")
-
-# Step 8 tests three-way interactions with income quartiles and major-city
-# residence.
-.run_threeway <- function(moderator_var, file_label, sens_data) {
-  cat(sprintf("--- Step 8%s: %s 3-way interaction ---\n",
-              if (moderator_var == "factor(income_quartile)") "" else "b",
-              if (moderator_var == "factor(income_quartile)") "Income Quartile" else "Major City"))
-  out <- tibble()
-  # Remove any control variable that is collinear with the current moderator.
-  ctrl <- if (moderator_var == "major_city") setdiff(ctrl_vars, "major_city")
-          else if (moderator_var == "factor(income_quartile)")
-            setdiff(ctrl_vars, c("income_centered", "income_missing"))
-          else ctrl_vars
-  for (lf in LIFESTYLES) {
-    f <- as.formula(paste("total_co2e ~ esi *", lf, "*", moderator_var, "+",
-                          paste(ctrl, collapse = "+")))
-    rb <- tryCatch(fit_robust(f, sens_data, glance = TRUE), error = function(e) {
-      cat("  Warning: model failed for", lf, "\n"); NULL })
-    if (is.null(rb)) next
-    out <- bind_rows(out, tibble(lifestyle = lf, N = rb$model_n,
-                                 variable = rb$variable, estimate = rb$estimate,
-                                 stderr = rb$stderr, t = rb$t, p = rb$p))
-    tw <- rb |> filter(grepl(":", variable),
-                       grepl(sub("factor\\((.*)\\)", "\\1", moderator_var), variable),
-                       grepl("esi", variable))
-    if (nrow(tw) > 0) {
-      cat(sprintf("  %s: 3-way interactions (lifestyle x ESI x %s):\n",
-                  lf, sub("factor\\((.*)\\)", "\\1", moderator_var)))
-      for (i in seq_len(nrow(tw)))
-        cat(sprintf("    %s: est = %.1f, p = %.4f\n",
-                    tw$variable[i], tw$estimate[i], tw$p[i]))
-    }
-  }
-  write.csv(out, file.path(output, file_label), row.names = FALSE)
-  cat(sprintf("  Saved: %s\n\n", file_label))
-}
-
-income_quartiles <- desc_data |>
-  transmute(aid, monthly_income = monthly_income_selected_months) |>
-  filter(!is.na(monthly_income)) |>
-  mutate(income_quartile = ntile(monthly_income, 4)) |>
-  select(aid, income_quartile)
-sensitivity_data <- selected_emissions |> group_by(aid) |>
-  summarise(total_co2e = sum(co2e), .groups = "drop") |>
-  left_join(target_data, by = "aid") |>
-  left_join(income_quartiles, by = "aid")
-.run_threeway("factor(income_quartile)", "sensitivity_income_quartile.csv", sensitivity_data)
-.run_threeway("major_city",              "sensitivity_urban_rural.csv",     sensitivity_data)
-
-# Step 9 tests sensitivity to the spending threshold for uncategorized
-# transactions.
-cat("--- Step 9: Uncategorized Threshold Sensitivity ---\n")
-source_R("83_uncategorized_sensitivity.R")
-cat("\n")
-
-# Step 9b refits the nine interaction models across five specifications for
-# 99th-percentile capping and compares them against the main specification in
-# `sensitivity_p99_ladder.csv`.
-cat("--- Step 9b: P99 winsorization sensitivity ladder ---\n")
-
-.em_raw <- monthly_emissions |>
-  filter(aid %in% selected_aids) |>
-  semi_join(selected_months, by = c("aid", "date"))
-
-.headline_cats <- intersect(
-  c(grep("_other\\.co2e$", unique(.em_raw$category), value = TRUE),
-    p99_target_suffix_co2e),
-  unique(.em_raw$category)
-)
-.focal_cats <- intersect(
-  unique(c(monthly_emissions |>
-             filter(broad_category %in% c("Car_Public_co2e", "Aviation_LDT_co2e")) |>
-             pull(category) |> unique(),
-           "groceries.co2e")),
-  unique(.em_raw$category)
-)
-.all_cats <- unique(.em_raw$category)
-
-# Scale all monthly emissions for each participant who exceeds the 99th
-# percentile of annual totals so that the participant's total equals that cap.
-.cap_person_total <- function(em) {
-  totals <- em |> fgroup_by(aid) |>
-    fsummarise(annual_total = fsum(co2e))
-  cap <- quantile(totals$annual_total, P99_QUANTILE_DEFAULT, na.rm = TRUE)
-  scales <- totals |> filter(annual_total > cap) |>
-    mutate(scale = cap / annual_total) |> select(aid, scale)
-  if (nrow(scales) == 0) return(list(data = em, n_capped = 0))
-  capped <- em |>
-    left_join(scales, by = "aid") |>
-    mutate(co2e = if_else(!is.na(scale), co2e * scale, co2e)) |>
-    select(-scale)
-  list(data = capped, n_capped = nrow(scales))
-}
-
-.spec_defs <- list(
-  none                            = list(kind = "per_cat", cats = character()),
-  headline_residual_plus_financial = list(kind = "per_cat", cats = .headline_cats),
-  headline_plus_focal             = list(kind = "per_cat",
-                                         cats = unique(c(.headline_cats, .focal_cats))),
-  all_categories                  = list(kind = "per_cat", cats = .all_cats),
-  person_total                    = list(kind = "person",  cats = NULL)
-)
-
-.fit_spec <- function(spec_name, spec) {
-  if (spec$kind == "person") {
-    capped <- .cap_person_total(.em_raw)
-  } else {
-    capped <- if (length(spec$cats) == 0) list(data = .em_raw, n_capped = 0)
-              else winsorize_p99(.em_raw, "co2e", spec$cats)
-  }
-  dat <- aggregate_person_co2e(capped$data) |> left_join(target_data, by = "aid")
-  res <- run_interaction_models(dat, ctrl_vars, value = "co2e")$df
-  list(df = res, n_capped = capped$n_capped,
-       n_target_cats = if (spec$kind == "per_cat") length(spec$cats) else NA_integer_)
-}
-
-.ladder <- list()
-for (nm in names(.spec_defs)) {
-  fs <- .fit_spec(nm, .spec_defs[[nm]])
-  cat(sprintf("  %-32s n_capped = %5d, target_cats = %s\n",
-              nm, fs$n_capped,
-              if (is.na(fs$n_target_cats)) "person-total" else fs$n_target_cats))
-  .ladder[[nm]] <- fs$df |>
-    transmute(specification = nm, model_name, term,
-              estimate, std.error, p.value)
-}
-.ladder_df <- bind_rows(.ladder) |>
-  filter(term_is_lifestyle(term))
-
-.head_ref <- .ladder_df |>
-  filter(specification == "headline_residual_plus_financial") |>
-  transmute(model_name, term, estimate_head = estimate, p_head = p.value)
-
-.ladder_out <- .ladder_df |>
-  inner_join(.head_ref, by = c("model_name", "term")) |>
-  mutate(delta_abs = estimate - estimate_head,
-         delta_pct = ifelse(abs(estimate_head) > 0,
-                            100 * delta_abs / abs(estimate_head), NA_real_),
-         sign_flip = sign(estimate) != sign(estimate_head),
-         sig_flip  = (p_head < 0.05) != (p.value < 0.05)) |>
-  select(specification, model_name, term,
-         estimate_head, estimate, delta_abs, delta_pct,
-         p_head, p.value, sign_flip, sig_flip)
-
-write.csv(.ladder_out,
-          file.path(output, "sensitivity_p99_ladder.csv"),
-          row.names = FALSE)
-
-.flip_summary <- .ladder_out |>
-  filter(specification != "headline_residual_plus_financial") |>
-  group_by(specification) |>
-  summarise(n_terms   = n(),
-            n_sign_flip = sum(sign_flip, na.rm = TRUE),
-            n_sig_flip  = sum(sig_flip,  na.rm = TRUE),
-            max_abs_delta_pct = max(abs(delta_pct), na.rm = TRUE),
-            .groups = "drop")
-cat("  Robustness vs. headline (sign / significance flips per spec):\n")
-for (i in seq_len(nrow(.flip_summary)))
-  cat(sprintf("    %-32s sign_flip=%d sig_flip=%d max|delta|=%.0f%%\n",
-              .flip_summary$specification[i],
-              .flip_summary$n_sign_flip[i],
-              .flip_summary$n_sig_flip[i],
-              .flip_summary$max_abs_delta_pct[i]))
-cat("  Saved: sensitivity_p99_ladder.csv\n\n")
-
-rm(.em_raw, .headline_cats, .focal_cats, .all_cats, .spec_defs,
-   .fit_spec, .cap_person_total, .ladder, .ladder_df, .head_ref,
-   .ladder_out, .flip_summary)
-gc()
-
-cat("--- Reviewer audit ---\n")
+cat("--- [96] Reviewer sample, benchmark, and category audit ---\n")
 source_R("96_reviewer_audit.R")
-cat("\n")
 
-# Step 10 runs the extended-window models to test for delayed consumption.
-cat("--- Step 10: Deferred Consumption Tests ---\n")
-source_R("80_deferred_consumption_tests.R"); cat("\n")
-
-# Step 10c runs two one-sided equivalence tests and interaction models of
-# income and lifestyle.
-cat("--- Step 10c: Equivalence + Income x Lifestyle Tests ---\n")
-output <- output_dir
-source_R("81_equivalence_income_tests.R")
-cat("\n")
-
-# Step 10d runs the robustness checks for connected bank accounts and the
-# benchmark bootstrap.
-cat("--- Step 10d: Connected Bank Account Coverage ---\n")
-output <- output_dir
-source_R("82_account_coverage.R")
-cat("\n--- Re-spending benchmark bootstrap ---\n")
-source_R("B3_benchmark_bootstrap.R")
-cat("\n")
-
-# Step 11 checks sensitivity to an alternative input file of transactions when
-# it is present.
-cat("--- Step 11: Recategorized Transactions Robustness ---\n")
-.winsorize_col <- function(x) pmin(x, quantile(x, 0.99, na.rm = TRUE))
-recat_candidates <- c(
-  file.path(dirname(dirname(getwd())), "data_raw", "konsumtionskollen", "full_data_norecats_filters_260121.dta"),
-  "/safe/data/studie_konsumtion_och_attityder/data_raw/konsumtionskollen/full_data_norecats_filters_260121.dta",
-  "/safe/data/studie_konsumtion_och_attityder/data_raw/konsumtionskollen/full_data_no_recats_filters_260121.dta"
-)
-recat_existing <- recat_candidates[file.exists(recat_candidates)]
-recat_file     <- if (length(recat_existing) > 0) recat_existing[[1]] else recat_candidates[[1]]
-
-if (file.exists(recat_file)) {
-  if (isTRUE(USING_REAL_DATA) && identical(
-      normalizePath(recat_file, mustWork = TRUE),
-      normalizePath(file.path(data_dir, "konsumtionskollen", "full_data_norecats_filters_260121.dta"), mustWork = TRUE))) {
-    warning("Step 11 uses the same non-recategorized transaction file as the main analysis; ",
-            "it is not a comparison of distinct transaction classifications.")
-  }
-  cat("  Loading recategorized transactions...\n")
-  tr <- haven::read_dta(recat_file) |> as_tibble(.name_repair = "universal")
-  names(tr) <- gsub("_pr2$",  "",     names(tr))
-  names(tr) <- gsub("co2e$",  ".co2e", names(tr))
-  names(tr) <- gsub("kr$",    ".kr",   names(tr))
-  for (col in names(tr)[grepl("\\.(kr|co2e)$", names(tr))])
-    tr[[col]] <- .winsorize_col(tr[[col]])
-
-  recat_selected <- tr |> filter(aid %in% selected_aids) |>
-    left_join(users |> select(aid, `user-created`), by = "aid") |>
-    filter(date < `user-created`) |>
-    mutate(date = clock::date_build(clock::get_year(date), clock::get_month(date))) |>
-    semi_join(selected_months, by = c("aid", "date"))
-
-  recat_emissions <- recat_selected |> select(aid, date, ends_with(".co2e")) |>
-    collapse::pivot(ids = c("aid", "date")) |>
-    rename(category = variable, co2e = value) |>
-    mutate(co2e = if_else(category %in% c("exclude.co2e","savings.co2e","charity.co2e"), 0, co2e)) |>
-    fgroup_by(aid, date, category) |> fsummarise(co2e = fsum(co2e, na.rm = TRUE)) |>
-    left_join(broad_cat, by = "category")
-
-  recat_person <- aggregate_person_co2e(recat_emissions) |>
-    inner_join(target_data, by = "aid")
-  cat(sprintf("  Recategorized sample: N = %d\n", nrow(recat_person)))
-
-  recat_results <- run_lifestyle_models(recat_person, ctrl_vars)
-  write.csv(recat_results, file.path(output, "robustness_recategorized.csv"), row.names = FALSE)
-  write.csv(recat_results |>
-              filter(outcome == "total",
-                     variable %in% c("no_carTRUE","no_flyingTRUE","no_meatTRUE",
-                                     "esi:no_carTRUE","esi:no_flyingTRUE","esi:no_meatTRUE")) |>
-              transmute(status = "ok", lifestyle, outcome, N, variable, estimate, p),
-            file.path(output, "robustness_recategorized_summary.csv"), row.names = FALSE)
-  cat("  Saved: robustness_recategorized.csv + summary.csv\n")
-  rm(tr, recat_selected, recat_emissions, recat_person, recat_results); gc()
-} else {
-  cat("  Recategorized file not found:", recat_file, "\n  Skipping.\n")
-  write.csv(tibble(status = "missing_recat_file", recat_file = recat_file,
-                   recat_candidates = paste(recat_candidates, collapse = " | "),
-                   lifestyle = NA_character_, outcome = NA_character_, N = NA_integer_,
-                   variable = NA_character_, estimate = NA_real_, p = NA_real_),
-            file.path(output, "robustness_recategorized_summary.csv"), row.names = FALSE)
-}
-cat("\n")
-
-# Step 12 replicates the interaction models in the non-random green sample.
-cat("--- Step 12: Green Sample Replication ---\n")
-saved_selected_aids <- selected_aids; saved_output <- output
-
-green_aids_all <- users |> filter(randomsample == 0) |> pull(aid)
-cat(sprintf("  Green sample users in data: %d\n", length(green_aids_all)))
-
-if (length(green_aids_all) > 0) {
-  green_single <- users |> filter(profile.field_profile_household_adults <= 1) |> pull(aid)
-  green_edu    <- users |> filter(Sun2020Niva != 999)                          |> pull(aid)
-  green_eligible <- Reduce(intersect, list(green_aids_all, green_single, green_edu,
-                                           unique(monthly_spending$aid)))
-  green_months <- select_uncat_months(
-    monthly_spending |> filter(aid %in% green_eligible))
-  green_pre_cc <- unique(green_months$aid)
-  green_cc_excluded <- compute_cc_excluded_aids(monthly_spending, green_pre_cc, green_months,
-                                                CC_SHARE_THRESHOLD_DEFAULT)
-  cat(sprintf("  Green sample: CC share exclusion removed %d aids\n",
-              length(green_cc_excluded)))
-  green_final_aids <- setdiff(green_pre_cc, green_cc_excluded)
-  cat(sprintf("  Green sample after all filters: N = %d\n", length(green_final_aids)))
-
-  if (length(green_final_aids) >= 30) {
-    green_em <- monthly_emissions |> filter(aid %in% green_final_aids) |>
-      semi_join(green_months, by = c("aid", "date"))
-    g_caps <- apply_p99_caps(green_em,
-                             monthly_spending |> filter(aid %in% green_final_aids) |>
-                               semi_join(green_months, by = c("aid","date")))
-    green_em <- g_caps$emissions
-    cat(sprintf("  Green sample P99: %d person×category values capped\n", g_caps$n_capped_co2e))
-
-    green_esi    <- list(esi = project_esi(survey, green_final_aids, esi_main))
-    green_ctrl   <- build_control_data(users, monthly_incomes,
-                                       green_months, green_final_aids)
-    green_target <- build_target_data(users, green_em, green_esi$esi, green_ctrl)
-
-    .esi_bin_row <- function(d, label)
-      d |> mutate(bin = case_when(esi < -1 ~ "z_lt_minus_1",
-                                  esi <  0 ~ "z_minus_1_to_0",
-                                  esi <  1 ~ "z_0_to_1",
-                                  TRUE     ~ "z_ge_1")) |>
-        count(bin, name = "n") |> mutate(share = n / sum(n)) |>
-        select(bin, share) |> pivot_wider(names_from = bin, values_from = share) |>
-        mutate(sample = label)
-    write.csv(
-      bind_rows(.esi_bin_row(target_data, "analytical_sample"),
-                .esi_bin_row(green_target, "green_sample_nonrandom")) |>
-        select(sample, z_lt_minus_1, z_minus_1_to_0, z_0_to_1, z_ge_1),
-      file.path(output, "table5_esi_distribution_with_green.csv"), row.names = FALSE)
-    cat("  Saved: table5_esi_distribution_with_green.csv\n")
-
-    green_person <- aggregate_person_co2e(green_em) |> inner_join(green_target, by = "aid")
-    green_ctrl_vars <- ctrl_var_names(green_ctrl)
-    cat(sprintf("  Running regressions on green sample (N = %d)...\n", nrow(green_person)))
-    cat(sprintf("    Car-free: %d, Flight-free: %d, Meat-free: %d\n",
-                sum(green_person$no_car, na.rm = TRUE),
-                sum(green_person$no_flying, na.rm = TRUE),
-                sum(green_person$no_meat, na.rm = TRUE)))
-
-    green_results <- run_lifestyle_models(green_person, green_ctrl_vars)
-    write.csv(green_results, file.path(output, "robustness_green_sample.csv"), row.names = FALSE)
-    write.csv(green_results |>
-                filter(outcome == "total",
-                       variable %in% c("no_carTRUE","no_flyingTRUE","no_meatTRUE",
-                                       "esi:no_carTRUE","esi:no_flyingTRUE","esi:no_meatTRUE")) |>
-                transmute(status = "ok", lifestyle, outcome, N, variable, estimate, p),
-              file.path(output, "robustness_green_sample_summary.csv"), row.names = FALSE)
-    cat("  Saved: robustness_green_sample.csv + summary.csv\n")
-    for (lf in LIFESTYLES) {
-      key <- green_results |> filter(lifestyle == lf, outcome == "total",
-                                     grepl(paste0(lf, "TRUE"), variable))
-      if (nrow(key) > 0)
-        cat(sprintf("    %s total: est = %.0f, p = %.4f\n", lf, key$estimate[1], key$p[1]))
-    }
-    rm(green_em, green_esi, green_ctrl, green_target, green_person, green_results); gc()
-  } else {
-    cat("  Too few green sample observations after filtering. Skipping.\n")
-    write.csv(tibble(status = "too_few_green_after_filters",
-                     lifestyle = NA_character_, outcome = NA_character_,
-                     N = length(green_final_aids), variable = NA_character_,
-                     estimate = NA_real_, p = NA_real_),
-              file.path(output, "robustness_green_sample_summary.csv"), row.names = FALSE)
-  }
-} else {
-  cat("  No green sample users found.\n")
-  write.csv(tibble(status = "no_green_users_found", lifestyle = NA_character_,
-                   outcome = NA_character_, N = 0L, variable = NA_character_,
-                   estimate = NA_real_, p = NA_real_),
-            file.path(output, "robustness_green_sample_summary.csv"), row.names = FALSE)
-}
-selected_aids <- saved_selected_aids; output <- saved_output
-rm(saved_selected_aids, saved_output); cat("\n")
-
-# Step 13 compares alternative definitions of meat-free diets.
-cat("--- Step 13: Diet Definition Robustness ---\n")
-diet_data <- selected_emissions |> group_by(aid) |>
-  summarise(total = sum(co2e),
-            direct_no_meat   = sum(co2e[category == "groceries.co2e"]),
-            indirect_no_meat = sum(co2e[category != "groceries.co2e"]),
-            .groups = "drop") |>
-  inner_join(target_data |> select(aid, esi, all_of(ctrl_vars)), by = "aid") |>
-  inner_join(selected_users |> select(aid, profile.field_food_diet), by = "aid") |>
-  rename(diet_group = profile.field_food_diet)
-
-diet_counts <- diet_data |> count(diet_group, name = "N") |>
-  mutate(share = N / sum(N), sufficient_for_standalone_model = N >= 30) |> arrange(desc(N))
-write.csv(diet_counts, file.path(output, "robustness_diet_group_counts.csv"), row.names = FALSE)
-
-diet_definitions <- list(
-  baseline_non_meat   = function(x) x != "mixed",
-  non_meat_excl_vegan = function(x) x != "mixed" & x != "vegan",
-  vegan_only          = function(x) x == "vegan",
-  vegetarian_only     = function(x) x == "vegetarian",
-  vegfish_only        = function(x) x == "vegfish"
-)
-diet_summary <- tibble(); diet_results <- tibble()
-for (def_name in names(diet_definitions)) {
-  d <- diet_data |>
-    mutate(diet_indicator = as.logical(diet_definitions[[def_name]](diet_group)))
-  ng <- sum(d$diet_indicator, na.rm = TRUE)
-  no <- sum(!d$diet_indicator, na.rm = TRUE)
-  ran <- ng >= 10 & no >= 10
-  diet_summary <- bind_rows(diet_summary, tibble(
-    definition = def_name, N = nrow(d), n_group = ng, n_other = no,
-    share_group = ng / nrow(d),
-    sufficient_for_standalone_model = ng >= 30, model_ran = ran))
-  if (!ran) {
-    cat(sprintf("  %s: skipped (n_group=%d, n_other=%d)\n", def_name, ng, no)); next
-  }
-  cat(sprintf("  %s: n_group=%d (%.1f%%), n_other=%d\n",
-              def_name, ng, 100 * ng / nrow(d), no))
-  for (dv in c("total", "direct_no_meat", "indirect_no_meat")) {
-    f  <- as.formula(paste(dv, "~ esi * diet_indicator +",
-                           paste(ctrl_vars, collapse = "+")))
-    rb <- tryCatch(fit_robust(f, d, glance = TRUE), error = function(e) NULL)
-    if (is.null(rb)) next
-    key <- grepl("diet_indicatorTRUE|esi:diet_indicatorTRUE|diet_indicatorTRUE:esi", rb$variable)
-    if (any(key))
-      diet_results <- bind_rows(diet_results, tibble(
-        definition = def_name, outcome = dv, N = rb$model_n[key],
-        n_group = ng, n_other = no, variable = rb$variable[key],
-        estimate = rb$estimate[key], stderr = rb$stderr[key],
-        t = rb$t[key], p = rb$p[key]))
-  }
-}
-write.csv(diet_summary, file.path(output, "robustness_diet_definitions_summary.csv"), row.names = FALSE)
-write.csv(diet_results, file.path(output, "robustness_diet_definitions.csv"),         row.names = FALSE)
-vegan_n <- diet_counts |> filter(diet_group == "vegan") |> pull(N)
-if (length(vegan_n) == 0) vegan_n <- 0
-cat(sprintf("  Vegan subgroup size: n = %d (%s for n>=30)\n",
-            vegan_n, if (vegan_n >= 30) "sufficient" else "small"))
-cat("  Saved: robustness_diet_*\n\n")
-
-# Step 14 runs the supplementary diagnostics for residuals and summary tables.
-cat("--- Step 14: SI diagnostics ---\n")
-source_R("90_SI.R")
-cat("  Saved SI diagnostics (Residuals distribution figures/tables).\n")
-cat("\n")
-
-# Step 14b copies current tables and plots into `results/` and generates the
-# remaining figures.
-cat("--- Step 14b: Manuscript figures ---\n")
-old_wd_14b <- getwd()
-setwd(CODE_DIR)
-results_14b <- "results"
-dir.create(results_14b, recursive = TRUE, showWarnings = FALSE)
-abs_output <- if (file.exists(file.path(output, "interaction regressions co2e.csv"))) {
-  output
-} else {
-  normalizePath(file.path(old_wd_14b, output), mustWork = FALSE)
-}
-if (dir.exists(abs_output)) {
-  csvs <- list.files(abs_output, pattern = "\\.(csv|txt)$", full.names = TRUE)
-  if (length(csvs) > 0) {
-    if (!all(file.copy(csvs, results_14b, overwrite = TRUE))) stop("Could not copy current model exports to results/.")
-    cat(sprintf("  Pre-synced %d files from %s to %s\n", length(csvs), abs_output, results_14b))
-  }
-}
-figures_14b <- c("Waterfall_pres_main.png", "Waterfall_pres_esi.png",
-                 "Residuals distribution.png", "esi_distribution.png")
-figure_sources <- file.path(abs_output, figures_14b)
-if (!all(file.exists(figure_sources))) stop("A current manuscript figure is missing from the analysis output.")
-if (!all(file.copy(figure_sources, results_14b, overwrite = TRUE))) stop("Could not copy current manuscript figures to results/.")
-saved_output_14b <- output; output <- results_14b
-for (script in c("91_interaction_plot.R", "92_category_decomposition_esi.R", "93_si_figures.R")) {
-  source_R(script)
-}
-output <- saved_output_14b; setwd(old_wd_14b); cat("\n")
-
-# Step 15 prints key numbers for the manuscript and renders CSV tables as PNG
-# images.
-cat("====== KEY NUMBERS FOR MANUSCRIPT ======\n\nSAMPLE:\n")
+# ---------------------------------------------------------------------------
+# Phase 5: Key-number console summary, table PNG export, and optional sync
+# ---------------------------------------------------------------------------
+cat("\n====== KEY NUMBERS FOR MANUSCRIPT ======\n\nSAMPLE:\n")
 cat(sprintf("  N = %d\n  Months/person: %.1f +/- %.1f\n",
             nrow(desc_data), mean(desc_data$n_months), sd(desc_data$n_months)))
-for (lf in LIFESTYLES)
+for (lf in LIFESTYLES) {
   cat(sprintf("  %s: %d (%.1f%%)\n", lf,
               sum(desc_data[[lf]]), 100 * mean(desc_data[[lf]])))
+}
 cat(sprintf("  Female: %d (%.1f%%)\n",
             sum(desc_data$sex == "female", na.rm = TRUE),
             100 * mean(desc_data$sex == "female", na.rm = TRUE)))
@@ -1144,8 +203,9 @@ cat(sprintf("  Monthly income: %.0f +/- %.0f SEK\n\n",
 
 cat("MAIN RESULTS (interaction regressions, HC3 robust SEs):\n")
 main_res <- read.csv(file.path(output, "interaction regressions co2e.csv"))
-for (mn in c("Total emissions Car ownership","Total emissions Air travel","Total emissions Diet")) {
-  coefs <- main_res |> filter(model_name == mn, grepl("TRUE$|esi:", term)) |>
+for (mn in c("Total emissions Car ownership", "Total emissions Air travel", "Total emissions Diet")) {
+  coefs <- main_res |>
+    filter(model_name == mn, grepl("TRUE$|esi:", term)) |>
     select(term, estimate, p.value)
   cat(sprintf("\n  %s:\n", mn))
   for (i in seq_len(nrow(coefs))) {
@@ -1160,7 +220,7 @@ for (mn in c("Total emissions Car ownership","Total emissions Air travel","Total
 
 if (isTRUE(EXPORT_CSV_TABLES_AS_PNG)) {
   cat("\nRendering CSV tables to PNG images...\n")
-  render_csv_tables_to_png(root_dir = output,
+  render_csv_tables_to_png(root_dir      = output,
                            rows_per_page = CSV_TABLE_ROWS_PER_PAGE,
                            max_pages     = CSV_TABLE_MAX_PAGES)
   cat("  Saved PNG table views next to CSV files.\n")
@@ -1168,52 +228,61 @@ if (isTRUE(EXPORT_CSV_TABLES_AS_PNG)) {
 
 cat("\n\n====== All analyses complete ======\nOutput directory:", output, "\n\n")
 
-# Copy selected tables and figures into the results directory of the project
-# when copying is enabled.
 if (isTRUE(SYNC_RESULTS_TO_MANUSCRIPT_DIR)) {
-  manuscript_results_dirs <- file.path(CODE_DIR, "results")
+  target_dir <- file.path(CODE_DIR, "results")
+  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
 
   files_to_sync <- c(
-    "interaction regressions co2e.csv","interaction regressions kr.csv",
-    "interaction regressions co2e.txt","interaction regressions kr.txt",
-    "additive regressions co2e.csv","additive regressions kr.csv",
-    "additive regressions co2e.txt","additive regressions kr.txt",
-    "esi marginal effects co2e.csv","esi marginal effects kr.csv",
-    "category regression co2e.csv","category regression kr.csv",
-    "Waterfall.png","Waterfall_pres_main.png","Waterfall_pres_esi.png",
-    "category_decomposition_esi.png","esi_distribution.png","Residuals distribution.png",
-    "sample_flow.csv","table1_continuous.csv","table1_categorical.csv",
-    "table4_controls_descriptives.csv","table5_esi_distribution_with_green.csv",
-    "distributional_ks_tests.csv","rebound_benchmark.csv","benchmark_bootstrap.csv","non_adopter_baselines.csv",
-    "waterfall_stage_components.csv","waterfall_rebound_values.csv","waterfall_plot_values.csv","ipw_robustness.csv",
-    "robustness_sampling_ipw.csv","robustness_sampling_ipw_summary.csv",
-    "sampling_ipw_weights.csv","sampling_ipw_cell_balance.csv",
-    "sensitivity_income_quartile.csv","sensitivity_urban_rural.csv",
-    "sensitivity_uncat_threshold.csv","sensitivity_uncat_window_audit.csv","sensitivity_uncat_model_status.csv",
-    "sensitivity_p99_ladder.csv",
+    "interaction regressions co2e.csv", "interaction regressions kr.csv",
+    "interaction regressions co2e.txt", "interaction regressions kr.txt",
+    "additive regressions co2e.csv", "additive regressions kr.csv",
+    "additive regressions co2e.txt", "additive regressions kr.txt",
+    "esi marginal effects co2e.csv", "esi marginal effects kr.csv",
+    "category regression co2e.csv", "category regression kr.csv",
+    "interaction_plot_predictions.csv",
+    "Waterfall.png", "Waterfall_pres_main.png", "Waterfall_pres_esi.png",
+    "category_decomposition_esi.png", "esi_distribution.png",
+    "Residuals distribution.png", "interaction_plot.png",
+    "si_forest_main.png", "si_forest_diet.png",
+    "si_forest_robustness.png", "si_threshold_sensitivity.png",
+    "lifestyle_overlap_venn.png",
+    "sample_flow.csv", "table1_continuous.csv", "table1_categorical.csv",
+    "table4_controls_descriptives.csv", "table5_esi_distribution_with_green.csv",
+    "distributional_ks_tests.csv", "rebound_benchmark.csv",
+    "benchmark_bootstrap.csv", "non_adopter_baselines.csv",
+    "waterfall_stage_components.csv", "waterfall_rebound_values.csv",
+    "waterfall_plot_values.csv", "ipw_robustness.csv",
+    "robustness_sampling_ipw.csv", "robustness_sampling_ipw_summary.csv",
+    "sampling_ipw_weights.csv", "sampling_ipw_cell_balance.csv",
+    "sensitivity_income_quartile.csv", "sensitivity_urban_rural.csv",
+    "sensitivity_uncat_threshold.csv", "sensitivity_uncat_window_audit.csv",
+    "sensitivity_uncat_model_status.csv", "sensitivity_p99_ladder.csv",
     "deferred_consumption_extended_window.csv",
-    "equivalence_tests.csv","income_lifestyle_interactions.csv",
-    "account_coverage_descriptives.csv","account_coverage_balance.csv",
-    "account_coverage_robustness.csv","account_coverage_income_months.csv",
-    "account_coverage_model_status.csv","review_sample_model_audit.csv",
-    "review_model_missingness.csv","review_benchmark_components.csv","review_spending_category_audit.csv",
-    "robustness_green_sample_summary.csv","robustness_recategorized_summary.csv",
-    "robustness_diet_definitions_summary.csv",
-    "lifestyle_overlap.csv","lifestyle_overlap_summary.csv",
-    "lifestyle_overlap_venn.png"
+    "equivalence_tests.csv", "income_lifestyle_interactions.csv",
+    "account_coverage_descriptives.csv", "account_coverage_balance.csv",
+    "account_coverage_robustness.csv", "account_coverage_income_months.csv",
+    "account_coverage_model_status.csv", "review_sample_model_audit.csv",
+    "review_model_missingness.csv", "review_benchmark_components.csv",
+    "review_spending_category_audit.csv",
+    "robustness_green_sample.csv", "robustness_green_sample_summary.csv",
+    "robustness_recategorized_summary.csv",
+    "robustness_diet_definitions.csv", "robustness_diet_definitions_summary.csv",
+    "lifestyle_overlap.csv", "lifestyle_overlap_summary.csv",
+    "lifestyle_major_city.csv"
   )
-  cat("Manuscript Results sync:\n"); missing_files <- character()
-  for (target_dir in manuscript_results_dirs) {
-    dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
-    synced <- 0L
-    for (nm in files_to_sync) {
-      src <- file.path(output, nm); dst <- file.path(target_dir, nm)
-      if (file.exists(src)) {
-        if (isTRUE(file.copy(src, dst, overwrite = TRUE))) synced <- synced + 1L
-      } else missing_files <- union(missing_files, nm)
+  synced <- 0L
+  missing_files <- character()
+  for (nm in files_to_sync) {
+    src <- file.path(output, nm)
+    dst <- file.path(target_dir, nm)
+    if (file.exists(src)) {
+      if (isTRUE(file.copy(src, dst, overwrite = TRUE))) synced <- synced + 1L
+    } else {
+      missing_files <- c(missing_files, nm)
     }
-    cat(sprintf("  Synced %d/%d files to %s\n", synced, length(files_to_sync), target_dir))
   }
+  cat(sprintf("Manuscript Results sync: %d/%d files copied to %s\n",
+              synced, length(files_to_sync), target_dir))
   if (length(missing_files) > 0) {
     cat("  Missing (not produced in this run):\n")
     cat(paste0("    - ", missing_files, collapse = "\n"), "\n")

@@ -11,7 +11,7 @@ Run the revised analysis in the TRE with the project-local shared data loader. T
 
 The shared core builds a large long transaction table before the adapter releases it. Allow sufficient memory. Preflight and the master script each load the raw files.
 
-The pipeline writes to `output/` and also copies files and figures into a `results/` directory during figure generation. The `lowcarbon.sync_results` option disables the final sync only. Use a separate working copy even when that option is `FALSE`.
+The pipeline writes all tables and figures to `output/`. When `lowcarbon.sync_results = FALSE`, the `results/` directory is left untouched. Still use a separate working copy in the TRE so previous exports in `output/` are never overwritten.
 
 ## Check the data source and run the pipeline
 
@@ -34,7 +34,7 @@ source("R/master_analysis.R", keep.source = TRUE)
 
 TRE mode stops if a required raw file or the project-local loader is unavailable; it never falls back to local data. The account-coverage step also stops when a requested model fails or lacks a coefficient. Save the console output and warnings. The benchmark bootstrap runs as part of the master script and uses 2,000 resamples.
 
-The main loader reads `full_data_norecats_filters_260121.dta`. Step 11 normally reads that same file again, caps its daily cells, and does not apply the main aviation override. When the paths match, the script warns that this is not a comparison of distinct transaction classifications. Do not interpret that output as recategorized-versus-original robustness.
+The main loader reads `full_data_norecats_filters_260121.dta`. `R/87_recategorized_robustness.R` normally reads that same file again, caps its daily cells, and does not apply the main aviation override. When the paths match, the script warns that this is not a comparison of distinct transaction classifications. Do not interpret that output as recategorized-versus-original robustness.
 
 The console reports the actual output directory. With the default label it is `output/no filtering/`. Do not treat files from an earlier run in the same directory as newly generated results.
 

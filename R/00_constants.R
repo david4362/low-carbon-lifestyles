@@ -38,6 +38,34 @@ lifestyle_focal_kr <- list(
 
 LIFESTYLES <- c("no_car", "no_flying", "no_meat")
 
+# Map lifestyle identifiers to figure display labels and shared color palettes.
+# Consumed by `60_waterfall.R`, `91_interaction_plot.R`,
+# `92_category_decomposition_esi.R`, `93_si_figures.R`, and
+# `95_lifestyle_overlap.R`.
+LIFESTYLE_DISPLAY_LABELS <- c(
+  no_car    = "Car-free",
+  no_flying = "Flight-free",
+  no_meat   = "Meat-free"
+)
+
+LIFESTYLE_COLORS <- c(
+  "Car-free"    = "#4477AA",
+  "Flight-free" = "#EE6677",
+  "Meat-free"   = "#228833"
+)
+
+LIFESTYLE_ESI_COLORS <- c(
+  "Car-free High ESI"    = "#2255AA", "Car-free Average"    = "#4477AA", "Car-free Low ESI"    = "#99BBDD",
+  "Flight-free High ESI" = "#CC3344", "Flight-free Average" = "#EE6677", "Flight-free Low ESI" = "#F7AABB",
+  "Meat-free High ESI"   = "#115522", "Meat-free Average"   = "#228833", "Meat-free Low ESI"   = "#88BB99"
+)
+
+LIFESTYLE_ESI_SHADES <- list(
+  "Car-free"    = c("High ESI (+1 SD)" = "#2255AA", "Low ESI (\u22121 SD)" = "#99BBDD"),
+  "Flight-free" = c("High ESI (+1 SD)" = "#CC3344", "Low ESI (\u22121 SD)" = "#F7AABB"),
+  "Meat-free"   = c("High ESI (+1 SD)" = "#115522", "Low ESI (\u22121 SD)" = "#88BB99")
+)
+
 # List extra categories that `01_utils.R` caps at the 99th percentile.
 # That helper derives the matching category names ending in `.kr` from these
 # `.co2e` names.

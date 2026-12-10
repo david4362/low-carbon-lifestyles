@@ -1,6 +1,10 @@
 # Fit interaction regressions for each broad and detailed category in both
 # emissions and spending. This script writes `category regression co2e.csv`
 # and `category regression kr.csv` to `output`.
+#
+# Unit of observation:
+#   - Slice tables passed to `.fit_category`: one row per participant x month
+#     (monthly kg CO2e or SEK; downstream annual plots multiply by 12)
 
 suppressPackageStartupMessages({
   library(dplyr); library(stringr); library(sandwich); library(lmtest); library(collapse)

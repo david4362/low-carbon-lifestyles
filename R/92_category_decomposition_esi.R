@@ -1,37 +1,48 @@
 # Plot differences in indirect emissions by broad category at high and low
-# environmental self-identity as a grouped bar chart. This script saves
-# `results/category_decomposition_esi.png`.
+# environmental self-identity as a grouped bar chart. Reads
+# `category regression co2e.csv` from `output` (defaulting to `results/` when
+# run standalone) and writes `category_decomposition_esi.png` to the same
+# directory.
 
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-library(stringr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(tidyr)
+  library(stringr)
+  library(patchwork)
+})
 
-cat_df <- read.csv(file.path("results", "category regression co2e.csv")) |>
-  select(-X)
+local({
+  if (!exists("LIFESTYLE_COLORS")) {
+    const_path <- if (file.exists("R/00_constants.R")) "R/00_constants.R" else "00_constants.R"
+    if (file.exists(const_path)) source(const_path, local = TRUE)
+  }
 
-# Define the eight broad categories and display labels that appear in the
-# figure.
-broad_cats <- c(
-  "Other_products_co2e", "Food_co2e", "Aviation_LDT_co2e",
-  "Other_services_co2e", "Car_Public_co2e", "Housing_co2e",
-  "Other_misc_co2e", "Vacation_LDT_co2e"
-)
+  out_dir <- if (exists("output") && !is.null(output) && nzchar(output)) output else "results"
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-cat_labels <- c(
-  "Other_products_co2e" = "Other products",
-  "Food_co2e" = "Food",
-  "Aviation_LDT_co2e" = "Air travel",
-  "Other_services_co2e" = "Other services",
-  "Car_Public_co2e" = "Car & public transport",
-  "Housing_co2e" = "Housing",
-  "Other_misc_co2e" = "Remaining categories",
-  "Vacation_LDT_co2e" = "Vacation travel"
-)
+  cat_df <- read.csv(file.path(out_dir, "category regression co2e.csv")) |>
+    select(-X)
 
-lifestyles <- c("no_car", "no_flying", "no_meat")
-lifestyle_labels <- c("no_car" = "Car-free", "no_flying" = "Flight-free", "no_meat" = "Meat-free")
+  broad_cats <- c(
+    "Other_products_co2e", "Food_co2e", "Aviation_LDT_co2e",
+    "Other_services_co2e", "Car_Public_co2e", "Housing_co2e",
+    "Other_misc_co2e", "Vacation_LDT_co2e"
+  )
+
+  cat_labels <- c(
+    "Other_products_co2e" = "Other products",
+    "Food_co2e"           = "Food",
+    "Aviation_LDT_co2e"   = "Air travel",
+    "Other_services_co2e" = "Other services",
+    "Car_Public_co2e"     = "Car & public transport",
+    "Housing_co2e"        = "Housing",
+    "Other_misc_co2e"     = "Remaining categories",
+    "Vacation_LDT_co2e"   = "Vacation travel"
+  )
+
+  lifestyles       <- LIFESTYLES
+  lifestyle_labels <- LIFESTYLE_DISPLAY_LABELS
 
 focal_domain <- c(
   "no_car" = "Car_Public_co2e",
@@ -123,14 +134,9 @@ plot_data$category_label  <- factor(plot_data$category_label, levels = cat_level
 plot_data$lifestyle_label <- factor(plot_data$lifestyle_label,
                                      levels = c("Car-free", "Flight-free", "Meat-free"))
 
-# Assign dark and light shades of each lifestyle color to high and low
-# environmental self-identity.
-strip_bg <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
-esi_cols <- list(
-  "Car-free"    = c("High ESI (+1 SD)" = "#2255AA", "Low ESI (\u22121 SD)" = "#99BBDD"),
-  "Flight-free" = c("High ESI (+1 SD)" = "#CC3344", "Low ESI (\u22121 SD)" = "#F7AABB"),
-  "Meat-free"   = c("High ESI (+1 SD)" = "#115522", "Low ESI (\u22121 SD)" = "#88BB99")
-)
+# Assign dark and light shades of each lifestyle color from `00_constants.R`.
+strip_bg <- LIFESTYLE_COLORS
+esi_cols <- LIFESTYLE_ESI_SHADES
 grey_band <- "#ECECEC"
 
 x_lim    <- max(abs(plot_data$estimate_t), na.rm = TRUE) * 1.05
@@ -229,9 +235,11 @@ p_panels <- make_panel("Car-free", TRUE) +
 
 p <- legend_plot / p_panels + plot_layout(heights = c(1.4, 14))
 
-ggsave(
-  file.path("results", "category_decomposition_esi.png"),
-  plot = p, width = 20.5, height = 9.8, dpi = 300, bg = "white"
-)
+  out_png <- file.path(out_dir, "category_decomposition_esi.png")
+  ggsave(
+    out_png,
+    plot = p, width = 20.5, height = 9.8, dpi = 300, bg = "white"
+  )
 
-cat("Saved: results/category_decomposition_esi.png\n")
+  cat("Saved:", out_png, "\n")
+})

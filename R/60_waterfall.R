@@ -16,47 +16,27 @@ lm_additive_co2e_df <- read.csv(file.path(output, "additive regressions co2e.csv
 lm_additive_kr_df <- read.csv(file.path(output, "additive regressions kr.csv"))
 
 # Compute the benchmark for proportional re-spending from direct spending
-# differences and indirect carbon intensity.
+# differences and non-focal carbon intensity using the shared helpers in
+# `01_utils.R`.
 unspent <- lm_additive_kr_df |>
   filter(grepl("Direct", model_name),
          grepl("no_car|no_flying|no_meat", term),
          !grepl("esi", term)) |>
   select(estimate, term)
 
-.indirect_kr <- selected_spending |>
-  filter(!category %in% non_purchase_categories) |>
-  group_by(aid) |>
-  summarise(
-    indirect_flying_kr = sum(kr[broad_category != "Aviation_LDT_kr"]),
-    indirect_meat_kr   = sum(kr[category       != "groceries.kr"]),
-    indirect_car_kr    = sum(kr[broad_category != "Car_Public_kr"]),
-    .groups = "drop"
-  )
+.intensity_tbl <- if (exists("intensity_data")) {
+  intensity_data
+} else {
+  compute_indirect_intensity_data(selected_emissions, selected_spending, target_data)
+}
 
-rebound <- selected_emissions |>
-  group_by(aid) |>
-  summarise(
-    indirect_flying = sum(co2e[broad_category != "Aviation_LDT_co2e"]),
-    indirect_meat   = sum(co2e[category       != "groceries.co2e"]),
-    indirect_car    = sum(co2e[broad_category != "Car_Public_co2e"]),
-    .groups = "drop"
-  ) |>
-  left_join(.indirect_kr, by = "aid") |>
-  left_join(target_data,  by = "aid") |>
-  summarise(
-    no_carTRUE          = sum(indirect_car   [no_car %in% FALSE]) / sum(indirect_car_kr   [no_car %in% FALSE]),
-    no_flyingTRUE       = sum(indirect_flying[no_flying %in% FALSE]) / sum(indirect_flying_kr[no_flying %in% FALSE]),
-    no_meatTRUE         = sum(indirect_meat  [no_meat %in% FALSE]) / sum(indirect_meat_kr  [no_meat %in% FALSE]),
-    no_carTRUE_focal    = sum(indirect_car   [no_car %in% TRUE]) / sum(indirect_car_kr   [no_car %in% TRUE]),
-    no_flyingTRUE_focal = sum(indirect_flying[no_flying %in% TRUE]) / sum(indirect_flying_kr[no_flying %in% TRUE]),
-    no_meatTRUE_focal   = sum(indirect_meat  [no_meat %in% TRUE]) / sum(indirect_meat_kr  [no_meat %in% TRUE])
-  ) |>
-  pivot_longer(everything(),
-               names_to = c("term","is_focal"),
-               names_pattern = "(no_.*TRUE)(_focal)?",
-               values_to = "value") |>
-  mutate(is_focal = if_else(is_focal == "_focal", "focal", "non_focal")) |>
-  pivot_wider(names_from = is_focal, values_from = value) |>
+rebound <- tibble(
+  term      = paste0(LIFESTYLES, "TRUE"),
+  non_focal = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
+                     intensity_data = .intensity_tbl, adopter = FALSE),
+  focal     = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
+                     intensity_data = .intensity_tbl, adopter = TRUE)
+) |>
   left_join(unspent, by = "term") |>
   mutate(
     direct_spending_change_kr = estimate,
@@ -65,13 +45,8 @@ rebound <- selected_emissions |>
     rebound_mean      = rowMeans(cbind(rebound_focal, rebound_non_focal), na.rm = TRUE),
     rebound_mean      = if_else(is.nan(rebound_mean), NA_real_, rebound_mean),
     scenario          = "average",
-    term = dplyr::case_match(term,
-                             "no_carTRUE"    ~ "Car-free",
-                             "no_flyingTRUE" ~ "Flight-free",
-                             "no_meatTRUE"   ~ "Meat-free",
-                             .default = term)
+    category          = unname(LIFESTYLE_DISPLAY_LABELS[sub("TRUE$", "", term)])
   ) |>
-  rename(category = term) |>
   select(category, scenario, direct_spending_change_kr, focal, non_focal,
          rebound_focal, rebound_non_focal, rebound_mean)
 
@@ -240,16 +215,13 @@ write.csv(
   file.path(output, "waterfall_plot_values.csv"), row.names = FALSE
 )
 
-# Define shared palettes, line styles, and themes for the waterfall plots.
+# Reuse shared lifestyle palettes from `00_constants.R` and define waterfall
+# line styles and theme.
 .linetypes_main <- c("Direct effect" = "solid",
                      "Indirect effect" = "dotted",
                      "Re-spending benchmark" = "solid")
-.colours_lifestyle <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
-.colours_esi_combined <- c(
-  "Car-free High ESI"     = "#2255AA", "Car-free Average"     = "#4477AA", "Car-free Low ESI"     = "#99BBDD",
-  "Flight-free High ESI"  = "#CC3344", "Flight-free Average"  = "#EE6677", "Flight-free Low ESI"  = "#F7AABB",
-  "Meat-free High ESI"    = "#115522", "Meat-free Average"    = "#228833", "Meat-free Low ESI"    = "#88BB99"
-)
+.colours_lifestyle    <- LIFESTYLE_COLORS
+.colours_esi_combined <- LIFESTYLE_ESI_COLORS
 .theme_wf <- function(strip_size = 11, x_size = 11) theme_minimal() + theme(
   strip.background = element_rect(fill = "#f5f5f5", color = NA),
   panel.background = element_rect(fill = "#f5f5f5", color = NA),

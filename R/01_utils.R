@@ -94,15 +94,23 @@ winsorize_p99 <- function(df, value_col, target_categories, q = P99_QUANTILE_DEF
   list(data = df, thresholds = thresholds, n_capped = nrow(scale_factors))
 }
 
+# Return the emission categories targeted for 99th-percentile capping: every
+# `_other.co2e` category plus the extra categories listed in `00_constants.R`.
+# Consumed by `apply_p99_caps`, `80_deferred_consumption_tests.R`, and
+# `86_p99_ladder.R`.
+p99_target_categories <- function(categories) {
+  cats <- unique(categories)
+  intersect(
+    c(grep("_other\\.co2e$", cats, value = TRUE), p99_target_suffix_co2e),
+    cats
+  )
+}
+
 # Cap `_other` categories and the extra target categories at the 99th
 # percentile for both emissions and spending.
 apply_p99_caps <- function(emissions, spending, output_dir = NULL) {
-  cats_co2e <- intersect(
-    c(grep("_other\\.co2e$", unique(emissions$category), value = TRUE),
-      p99_target_suffix_co2e),
-    unique(emissions$category)
-  )
-  cats_kr <- sub("\\.co2e$", ".kr", cats_co2e)
+  cats_co2e <- p99_target_categories(emissions$category)
+  cats_kr   <- sub("\\.co2e$", ".kr", cats_co2e)
 
   c_em <- winsorize_p99(emissions, "co2e", cats_co2e)
   c_sp <- winsorize_p99(spending,  "kr",   cats_kr)
@@ -120,6 +128,49 @@ apply_p99_caps <- function(emissions, spending, output_dir = NULL) {
     n_capped_co2e = c_em$n_capped, n_capped_kr = c_sp$n_capped,
     target_categories_co2e = cats_co2e
   )
+}
+
+# Build the one-row-per-participant table of non-focal spending and non-focal
+# emissions used to compute re-spending carbon intensity. Non-purchase transfer
+# categories are excluded from spending. Consumed by `55_benchmark_baselines.R`
+# and `60_waterfall.R`.
+compute_indirect_intensity_data <- function(emissions, spending, target_data) {
+  spending |>
+    filter(!category %in% non_purchase_categories) |>
+    group_by(aid) |>
+    summarise(
+      indirect_car_kr    = sum(kr[broad_category != "Car_Public_kr"]),
+      indirect_flying_kr = sum(kr[broad_category != "Aviation_LDT_kr"]),
+      indirect_meat_kr   = sum(kr[category       != "groceries.kr"]),
+      .groups = "drop"
+    ) |>
+    left_join(
+      emissions |>
+        group_by(aid) |>
+        summarise(
+          indirect_car_co2e    = sum(co2e[broad_category != "Car_Public_co2e"]),
+          indirect_flying_co2e = sum(co2e[broad_category != "Aviation_LDT_co2e"]),
+          indirect_meat_co2e   = sum(co2e[category       != "groceries.co2e"]),
+          .groups = "drop"
+        ),
+      by = "aid"
+    ) |>
+    left_join(target_data |> select(aid, all_of(LIFESTYLES)), by = "aid")
+}
+
+# Compute aggregate non-focal carbon intensity (kg CO2e per SEK) for either
+# non-adopters (`adopter = FALSE`) or adopters (`adopter = TRUE`) of one
+# lifestyle. Consumed by `55_benchmark_baselines.R` and `60_waterfall.R`.
+compute_non_focal_intensity <- function(intensity_data, lifestyle, adopter = FALSE) {
+  suffix <- sub("no_", "", lifestyle)
+  mask <- if (adopter) {
+    !is.na(intensity_data[[lifestyle]]) & intensity_data[[lifestyle]]
+  } else {
+    !is.na(intensity_data[[lifestyle]]) & !intensity_data[[lifestyle]]
+  }
+  subset_df <- intensity_data[mask, , drop = FALSE]
+  sum(subset_df[[paste0("indirect_", suffix, "_co2e")]]) /
+    sum(subset_df[[paste0("indirect_", suffix, "_kr")]])
 }
 
 # Return the participant IDs whose spending on transfers to credit cards
@@ -156,8 +207,8 @@ select_uncat_months <- function(monthly_spending,
     group_by(aid, date) |>
     filter(sum(kr[!(category %in% non_cost_categories)]) > min_consumption) |>
     summarise(
-      uncat_kr = sum(kr[category == "uncategorized.kr"]),
-      total_kr = sum(kr[!(category %in% non_cost_categories)]),
+      uncat_kr = sum(kr[category == "uncategorized.kr"], na.rm = TRUE),
+      total_kr = sum(kr[!(category %in% non_cost_categories)], na.rm = TRUE),
       .groups  = "drop"
     ) |>
     group_by(aid,
