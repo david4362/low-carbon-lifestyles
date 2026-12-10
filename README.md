@@ -32,7 +32,7 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources all other s
 |---|---|
 | Foundation | `00_constants.R`, `01_utils.R`, `02_csv_table_png.R`, `load_common_data.R` |
 | Loading, filtering & variables | `10_load_data.R`, `20_filter_data.R`, `25_sample_flow.R`, `30_stat_vars.R`, `32_apply_p99_caps.R`, `35_descriptives.R` |
-| Main models & figures | `40_interactions.R`, `50_regressions.R`, `55_benchmark_baselines.R`, `60_waterfall.R`, `70_S7.R` |
+| Main models & figures | `40_interactions.R`, `50_regressions.R`, `55_benchmark_baselines.R`, `58_waterfall_data.R`, `60_waterfall.R`, `70_S7.R` |
 | Robustness & sensitivity | `80_deferred_consumption_tests.R`, `81_equivalence_income_tests.R`, `82_account_coverage.R`, `83_uncategorized_sensitivity.R`, `84_ipw_robustness.R`, `85_subgroup_sensitivity.R`, `86_p99_ladder.R`, `87_recategorized_robustness.R`, `88_green_sample.R`, `89_diet_definitions.R`, `B3_benchmark_bootstrap.R` |
 | SI diagnostics, figures & audit | `90_SI.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R`, `95_lifestyle_overlap.R`, `96_reviewer_audit.R` |
 
@@ -61,7 +61,8 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources all other s
 | `40_interactions.R` | Fits additive and ESI x lifestyle interaction models (3 lifestyles x {total, direct, indirect}) for CO2e and SEK with HC3 SEs |
 | `50_regressions.R` | Per-category interaction regressions decomposing indirect effects across broad and leaf categories |
 | `55_benchmark_baselines.R` | Computes the proportional re-spending benchmark (`rebound_benchmark.csv`) and non-adopter baseline footprints (`non_adopter_baselines.csv`) |
-| `60_waterfall.R` | Main manuscript waterfall plots showing direct vs indirect emission differences, ESI heterogeneity, and re-spending benchmarks |
+| `58_waterfall_data.R` | Computes waterfall direct/indirect components, HC3 linear-combination SEs, and plotting coordinates (`waterfall_*.csv`) |
+| `60_waterfall.R` | Renders the waterfall figures (`Waterfall.png`, `Waterfall_pres_main.png`, `Waterfall_pres_esi.png`) from `58_waterfall_data.R` outputs |
 | `70_S7.R` | Supplementary broad-category waterfall decomposition for CO2e and SEK |
 | `80_deferred_consumption_tests.R` | Extended-window robustness: re-fits annualized models over all post-COVID months to test deferred consumption |
 | `81_equivalence_income_tests.R` | Two one-sided equivalence (TOST) tests and income x lifestyle interaction models |
@@ -165,7 +166,7 @@ Individual scripts require the objects and exports created by their prerequisite
 
 ## Required R packages
 
-data.table, dplyr, stringr, purrr, tidyr, readr, haven, readxl, clock, collapse, zoo, lubridate, ggplot2, jtools, interactions, stargazer, broom, tidysdm, gt, boot, sandwich, lmtest, gridExtra, patchwork, psych
+data.table, dplyr, stringr, tidyr, readr, haven, readxl, clock, collapse, zoo, lubridate, ggplot2, stargazer, broom, tidysdm, gt, boot, sandwich, lmtest, gridExtra, patchwork, psych
 
 ## Reviewer-tool checks
 

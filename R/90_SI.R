@@ -1,10 +1,9 @@
 # Compute residual distributions for indirect emissions and summarize sample
 # characteristics across thirds of environmental self-identity. This script
-# writes the residual plot and three summary tables in HTML format to
-# `output`.
+# writes the residual plot and two summary tables in HTML format to `output`.
 
 suppressPackageStartupMessages({
-  library(dplyr); library(tidyr); library(ggplot2); library(purrr)
+  library(dplyr); library(tidyr); library(ggplot2)
   library(tidysdm); library(gt); library(boot); library(patchwork)
 })
 
@@ -66,16 +65,20 @@ plot_data <- lm_cov_residuals |>
                         ref = "Non-adopter")
   )
 
-.life_col <- c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
+.life_col <- if (exists("LIFESTYLE_COLORS")) {
+  LIFESTYLE_COLORS
+} else {
+  c("Car-free" = "#4477AA", "Flight-free" = "#EE6677", "Meat-free" = "#228833")
+}
 
 # Map each adopter half of a split violin to its lifestyle color and each
 # non-adopter half to grey.
 .fk_levels <- c("Car-free Non-adopter", "Car-free Adopter",
                  "Flight-free Non-adopter", "Flight-free Adopter",
                  "Meat-free Non-adopter", "Meat-free Adopter")
-.fk_cols   <- c("Car-free Non-adopter" = "#cccccc", "Car-free Adopter" = "#4477AA",
-                 "Flight-free Non-adopter" = "#cccccc", "Flight-free Adopter" = "#EE6677",
-                 "Meat-free Non-adopter" = "#cccccc", "Meat-free Adopter" = "#228833")
+.fk_cols   <- c("Car-free Non-adopter"    = "#cccccc", "Car-free Adopter"    = .life_col[["Car-free"]],
+                "Flight-free Non-adopter" = "#cccccc", "Flight-free Adopter" = .life_col[["Flight-free"]],
+                "Meat-free Non-adopter"   = "#cccccc", "Meat-free Adopter"   = .life_col[["Meat-free"]])
 
 plot_data <- plot_data |>
   mutate(fk = factor(paste(mname, lifestyle), levels = .fk_levels))
@@ -150,7 +153,6 @@ ggsave(file.path(output, "Residuals distribution.png"),
   fmt_number(columns = c(mean_res, median_res), decimals = 0)
 
 gtsave(.residual_table, file.path(output, "Residuals table ESI.html"))
-gtsave(.residual_table, file.path(output, "Residuals table.html"))
 
 # Build the descriptive summary table for each third of environmental
 # self-identity and for the full sample.
@@ -170,7 +172,7 @@ gtsave(.residual_table, file.path(output, "Residuals table.html"))
   no_meat     = mean(no_meat == TRUE),
   no_flying   = mean(no_flying == TRUE),
   .groups     = "drop"
-) |> mutate(across(c(gender, age, children, city, edu, house), ~ map_chr(.x, .pct)))
+) |> mutate(across(c(gender, age, children, city, edu, house), ~ vapply(.x, .pct, character(1))))
 
 per_tetrile <- lm_data_si |> group_by(esi_tetrile) |> .summary_row()
 all_users   <- lm_data_si |> .summary_row() |> mutate(esi_tetrile = "All")

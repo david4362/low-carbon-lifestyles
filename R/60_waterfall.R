@@ -1,219 +1,17 @@
-# Build the main waterfall plots and export their plotted values to `output`.
-# Set `export_waterfall_variants` to `TRUE` to also save the variant plot
-# without arrows.
+# Render the three waterfall figures from `plot_data` prepared by
+# `58_waterfall_data.R` and `non_adopter_baselines.csv` prepared by
+# `55_benchmark_baselines.R`. Writes `Waterfall.png`, `Waterfall_pres_main.png`,
+# and `Waterfall_pres_esi.png` to `output`.
 
 suppressPackageStartupMessages({
-  library(ggplot2); library(dplyr); library(tidyr); library(stringr)
-  library(sandwich); library(patchwork)
+  library(ggplot2)
+  library(dplyr)
+  library(patchwork)
 })
 
-if (!exists("export_waterfall_variants")) export_waterfall_variants <- FALSE
-
-# Load the regression tables from the additive and interaction models that
-# `40_interactions.R` exported.
-lm_models_df <- read.csv(file.path(output, "interaction regressions co2e.csv")) |> select(-X)
-lm_additive_co2e_df <- read.csv(file.path(output, "additive regressions co2e.csv"))
-lm_additive_kr_df <- read.csv(file.path(output, "additive regressions kr.csv"))
-
-# Compute the benchmark for proportional re-spending from direct spending
-# differences and non-focal carbon intensity using the shared helpers in
-# `01_utils.R`.
-unspent <- lm_additive_kr_df |>
-  filter(grepl("Direct", model_name),
-         grepl("no_car|no_flying|no_meat", term),
-         !grepl("esi", term)) |>
-  select(estimate, term)
-
-.intensity_tbl <- if (exists("intensity_data")) {
-  intensity_data
-} else {
-  compute_indirect_intensity_data(selected_emissions, selected_spending, target_data)
+if (!exists("plot_data") || !"rebound_plot_x" %in% names(plot_data)) {
+  source_R("58_waterfall_data.R")
 }
-
-rebound <- tibble(
-  term      = paste0(LIFESTYLES, "TRUE"),
-  non_focal = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
-                     intensity_data = .intensity_tbl, adopter = FALSE),
-  focal     = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
-                     intensity_data = .intensity_tbl, adopter = TRUE)
-) |>
-  left_join(unspent, by = "term") |>
-  mutate(
-    direct_spending_change_kr = estimate,
-    rebound_focal     = focal     * estimate / -1000,
-    rebound_non_focal = non_focal * estimate / -1000,
-    rebound_mean      = rowMeans(cbind(rebound_focal, rebound_non_focal), na.rm = TRUE),
-    rebound_mean      = if_else(is.nan(rebound_mean), NA_real_, rebound_mean),
-    scenario          = "average",
-    category          = unname(LIFESTYLE_DISPLAY_LABELS[sub("TRUE$", "", term)])
-  ) |>
-  select(category, scenario, direct_spending_change_kr, focal, non_focal,
-         rebound_focal, rebound_non_focal, rebound_mean)
-
-# Extract direct and indirect estimates from the models for each lifestyle.
-stage_components <- lm_models_df |>
-  filter(grepl("Direct|Indirect", model_name),
-         grepl("no_car|no_flying|no_meat", term)) |>
-  mutate(
-    category = case_when(
-      str_detect(term, "car")    ~ "Car-free",
-      str_detect(term, "flying") ~ "Flight-free",
-      str_detect(term, "meat")   ~ "Meat-free"
-    ),
-    stage          = if_else(str_detect(model_name, "Indirect"), "indirect", "direct"),
-    is_interaction = str_detect(term, "esi:"),
-    std_error      = if ("std.error" %in% names(lm_models_df)) std.error else NA_real_
-  ) |>
-  group_by(category, stage) |>
-  summarise(
-    base_val   = sum(estimate[!is_interaction]),
-    inter_val  = sum(estimate[is_interaction]),
-    base_se    = sqrt(sum((std_error[!is_interaction])^2, na.rm = TRUE)),
-    inter_se   = sqrt(sum((std_error[is_interaction])^2, na.rm = TRUE)),
-    average    = -base_val / 1000,
-    average_se = base_se / 1000,
-    .groups    = "drop"
-  )
-
-# Use additive estimates for the average scenario. Use interaction estimates
-# for the low and high environmental self-identity scenarios.
-stage_components$additive_val <- NA_real_
-stage_components$additive_se <- NA_real_
-for (i in seq_len(nrow(stage_components))) {
-  term <- switch(as.character(stage_components$category[i]),
-                 "Car-free" = "no_carTRUE",
-                 "Flight-free" = "no_flyingTRUE",
-                 "Meat-free" = "no_meatTRUE")
-  prefix <- if (stage_components$stage[i] == "direct") "Direct emissions " else "Indirect emissions "
-  row <- lm_additive_co2e_df$term == term & startsWith(lm_additive_co2e_df$model_name, prefix)
-  stage_components$additive_val[i] <- lm_additive_co2e_df$estimate[row]
-  stage_components$additive_se[i] <- lm_additive_co2e_df$std.error[row]
-}
-stage_components$average <- -stage_components$additive_val / 1000
-stage_components$average_se <- stage_components$additive_se / 1000
-
-esi_main_effects <- lm_models_df |>
-  filter(grepl("Direct|Indirect", model_name), term == "esi") |>
-  mutate(
-    category = case_when(
-      str_detect(model_name, regex("car",       ignore_case = TRUE)) ~ "Car-free",
-      str_detect(model_name, regex("air|fly",   ignore_case = TRUE)) ~ "Flight-free",
-      str_detect(model_name, regex("meat|diet", ignore_case = TRUE)) ~ "Meat-free"
-    ),
-    stage  = if_else(str_detect(model_name, "Indirect"), "indirect", "direct"),
-    esi_se = if ("std.error" %in% names(lm_models_df)) std.error else NA_real_
-  ) |>
-  select(category, stage, esi_main = estimate, esi_se)
-
-# Compute the HC3 standard error for the combined lifestyle and identity
-# effect at one standard deviation above or below mean identity.
-.lincomb_se <- function(category, stage, esi_val) {
-  model_label <- paste(if (stage == "direct") "Direct" else "Indirect",
-                       "emissions",
-                       switch(category,
-                              "Car-free" = "Car ownership",
-                              "Flight-free" = "Air travel",
-                              "Meat-free" = "Diet"))
-  ls_term <- switch(category,
-                    "Car-free" = "no_carTRUE",
-                    "Flight-free" = "no_flyingTRUE",
-                    "Meat-free" = "no_meatTRUE")
-  m  <- lm_models[[model_label]]
-  V  <- vcovHC(m, type = "HC3")
-  ix <- paste0("esi:", ls_term)
-  if (!ix %in% rownames(V)) ix <- paste0(ls_term, ":esi")
-  terms    <- c(ls_term, "esi", ix)
-  contrast <- c(1, esi_val, esi_val)
-  sqrt(as.numeric(t(contrast) %*% V[terms, terms] %*% contrast)) / 1000
-}
-
-stage_components <- stage_components |>
-  left_join(esi_main_effects, by = c("category","stage")) |>
-  mutate(
-    high_esi = -(base_val + inter_val + esi_main) / 1000,
-    low_esi  = -(base_val - inter_val - esi_main) / 1000
-  ) |>
-  rowwise() |>
-  mutate(high_esi_se = .lincomb_se(category, stage,  1),
-         low_esi_se  = .lincomb_se(category, stage, -1)) |>
-  ungroup()
-
-# Reshape the stage estimates, confidence intervals, and benchmark values
-# into plotting coordinates.
-plot_data <- stage_components |>
-  pivot_longer(c(high_esi, average, low_esi),
-               names_to = "scenario", values_to = "value") |>
-  select(category, stage, scenario, value) |>
-  pivot_wider(names_from = stage, values_from = value) |>
-  left_join(
-    stage_components |>
-      pivot_longer(c(high_esi_se, average_se, low_esi_se),
-                   names_to = "scenario_se", values_to = "value_se") |>
-      mutate(scenario = str_replace(scenario_se, "_se$", "")) |>
-      select(category, stage, scenario, value_se) |>
-      pivot_wider(names_from = stage, values_from = value_se, names_prefix = "se_"),
-    by = c("category","scenario")
-  ) |>
-  left_join(
-    stage_components |>
-      select(category, stage, base_val, inter_val, additive_val) |>
-      pivot_wider(names_from = stage, values_from = c(base_val, inter_val, additive_val), names_sep = "_"),
-    by = "category"
-  ) |>
-  mutate(
-    baseline = 0, x_mid = baseline + direct, x_end = x_mid + indirect,
-    category = factor(category, levels = c("Car-free","Flight-free","Meat-free")),
-    label = dplyr::case_match(scenario,
-                              "average"  ~ "Average",
-                              "high_esi" ~ "High ESI",
-                              "low_esi"  ~ "Low ESI"),
-    y_solid  = dplyr::case_match(scenario,
-                                 "average"  ~ 1.5,
-                                 "high_esi" ~ 1.0,
-                                 "low_esi"  ~ 0.7),
-    y_dotted = dplyr::case_match(scenario,
-                                 "average"  ~ 1.6,
-                                 "high_esi" ~ 1.1,
-                                 "low_esi"  ~ 0.8),
-    arrow_start    = x_end - sign(x_end - x_mid) * 0.01,
-    direct_ci_low  = x_mid - 1.96 * se_direct,   direct_ci_high = x_mid + 1.96 * se_direct,
-    total_ci_low   = x_end - 1.96 * se_indirect, total_ci_high  = x_end + 1.96 * se_indirect
-  ) |>
-  left_join(rebound, by = c("scenario","category")) |>
-  mutate(rebound_plot_x = x_mid - rebound_non_focal)
-
-# Order lifestyles by the absolute size of their average total effect.
-.cat_order <- plot_data |> filter(scenario == "average") |>
-  group_by(category) |>
-  summarise(m = abs(mean(x_end, na.rm = TRUE)), .groups = "drop") |>
-  arrange(desc(m)) |> pull(category) |> as.character()
-
-plot_data <- plot_data |> mutate(
-  category = factor(as.character(category), levels = .cat_order),
-  indirect_sign = case_when(indirect > 0 ~ "positive",
-                            indirect < 0 ~ "negative",
-                            TRUE ~ "neutral"),
-  y_solid_adjusted = dplyr::case_match(scenario,
-                                       "average"  ~ 1.5,
-                                       "high_esi" ~ 1.0,
-                                       "low_esi"  ~ 0.65)
-) |>
-  mutate(color_group = paste(as.character(category), label))
-
-write.csv(stage_components, file.path(output, "waterfall_stage_components.csv"), row.names = FALSE)
-write.csv(rebound |> rename(`Redirected spending` = rebound_non_focal),
-          file.path(output, "waterfall_rebound_values.csv"), row.names = FALSE)
-write.csv(
-  plot_data |> mutate(category = as.character(category)) |>
-    select(category, scenario, label,
-           direct, indirect, additive_val_direct, additive_val_indirect,
-           base_val_direct, inter_val_direct, base_val_indirect, inter_val_indirect,
-           baseline, x_mid, x_end, arrow_start,
-           direct_ci_low, direct_ci_high, total_ci_low, total_ci_high,
-           y_solid, y_dotted, direct_spending_change_kr, focal, non_focal,
-           rebound_focal, rebound_non_focal, rebound_mean, rebound_plot_x),
-  file.path(output, "waterfall_plot_values.csv"), row.names = FALSE
-)
 
 # Reuse shared lifestyle palettes from `00_constants.R` and define waterfall
 # line styles and theme.
@@ -276,7 +74,7 @@ p <- ggplot(plot_data) +
   geom_segment(aes(x = arrow_start, xend = x_end,
                    y = y_solid_adjusted + 0.13, yend = y_solid_adjusted + 0.13, color = color_group),
                linetype = "solid", linewidth = 1,
-               arrow = arrow(length = unit(0.2,"cm"), type = "closed"), alpha = 0.9) +
+               arrow = arrow(length = unit(0.2, "cm"), type = "closed"), alpha = 0.9) +
   geom_segment(aes(x = rebound_plot_x, xend = rebound_plot_x,
                    y = y_solid_adjusted - 0.07, yend = y_solid_adjusted + 0.07,
                    linetype = "Re-spending benchmark"),
@@ -284,7 +82,7 @@ p <- ggplot(plot_data) +
   facet_grid(category ~ ., switch = "y") +
   scale_color_manual(values = .colours_esi_combined, guide = guide_legend(ncol = 3, title = NULL)) +
   scale_linetype_manual(values = .linetypes_main) +
-  scale_y_continuous(limits = c(0.5, 1.85), expand = c(0,0)) +
+  scale_y_continuous(limits = c(0.5, 1.85), expand = c(0, 0)) +
   scale_x_reverse(breaks = seq(0, 2.5, 0.5),
                   labels = function(x) ifelse(x == 0, "0.0", paste0("\u2212", sprintf("%.1f", x)))) +
   labs(x = expression("Emission differences (OLS model-estimated), CO"[2]*"e"),
@@ -295,9 +93,9 @@ p <- ggplot(plot_data) +
                        sep = "\n")) +
   guides(color = guide_legend(order = 1, override.aes = list(alpha = 1, linewidth = 1.1, linetype = 1)),
          linetype = guide_legend(order = 2,
-                                 override.aes = list(color = c("gray40","gray40","#CC79A7"),
+                                 override.aes = list(color = c("gray40", "gray40", "#CC79A7"),
                                                      linewidth = c(1, 1, 1.4)))) +
-  .theme_wf() + theme(axis.line.x = element_line(arrow = arrow(length = unit(0.3,"cm"), ends = "last")),
+  .theme_wf() + theme(axis.line.x = element_line(arrow = arrow(length = unit(0.3, "cm"), ends = "last")),
                       plot.caption = element_text(size = 8.5, color = "#555555",
                                                   hjust = 0, lineheight = 1.3),
                       plot.caption.position = "plot")
@@ -314,7 +112,7 @@ baseline_t <- setNames(sapply(names(m),
                               function(c) na_b$raw_mean_co2e[na_b$lifestyle == m[c]] / 1000),
                        names(m))
 
-.lvl_main <- c("Car-free","Flight-free","Meat-free")
+.lvl_main <- c("Car-free", "Flight-free", "Meat-free")
 .yc_main  <- setNames(c(3, 2, 1), .lvl_main)
 .grey_box <- "#ECECEC"
 
@@ -328,24 +126,22 @@ pres_main <- plot_data |>
                       sprintf("(%.1f)", baseline_t[as.character(category)])),
     box_lo   = pmin(x_end, rebound_plot_x),
     box_hi   = pmax(x_end, rebound_plot_x),
-    # Measure the gap between the endpoint of the total effect and the
-    # re-spending benchmark for the shaded box.
     diff_val = abs(box_hi - box_lo),
     diff_lab = ifelse(is.na(diff_val), "", sprintf("%.1f", diff_val))
   )
 
 # Compute horizontal coordinates for the reversed axis of reductions and
 # panel margins.
-x_top   <- ceiling(max(c(pres_main$x_mid, pres_main$x_end, pres_main$rebound_plot_x,
-                         pres_main$box_hi), na.rm = TRUE) / 0.5) * 0.5
-blk_in  <- x_top * 1.07
-blk_out <- x_top * 1.36
-base_x  <- -x_top * 0.04
+x_top          <- ceiling(max(c(pres_main$x_mid, pres_main$x_end, pres_main$rebound_plot_x,
+                                pres_main$box_hi), na.rm = TRUE) / 0.5) * 0.5
+blk_in         <- x_top * 1.07
+blk_out        <- x_top * 1.36
+base_x         <- -x_top * 0.04
 left_lim_main  <- blk_out * 1.003
 right_lim_main <- -x_top * 0.06
 
-# Set vertical offsets from each row center for the lines, shaded box,
-# bracket, and label.
+# Set vertical offsets from each row center for lines, shaded box, bracket,
+# and label.
 yo_dir <-  0.00
 yo_ind <- -0.12
 yo_ben <-  0.13
@@ -357,7 +153,6 @@ brk <- pres_main |> filter(diff_lab != "")
 p_pres_main <- ggplot(pres_main) +
   geom_hline(yintercept = c(.yc_main - 0.44, .yc_main + 0.44),
              color = "grey75", linewidth = 0.3) +
-  # Draw the grey difference box first so that lines and markers appear on top.
   geom_rect(aes(xmin = box_lo, xmax = box_hi,
                 ymin = yc + yo_blo, ymax = yc + yo_bhi),
             fill = .grey_box, color = NA, na.rm = TRUE) +
@@ -404,8 +199,8 @@ p_pres_main <- ggplot(pres_main) +
        y = NULL) +
   theme_minimal(base_size = 12) +
   theme(panel.grid.major.y = element_blank(),
-        panel.grid.minor    = element_blank(),
-        panel.grid.major.x  = element_line(color = "#EEEEEE", linewidth = 0.5),
+        panel.grid.minor   = element_blank(),
+        panel.grid.major.x = element_line(color = "#EEEEEE", linewidth = 0.5),
         axis.text.y  = element_blank(), axis.ticks.y = element_blank(),
         axis.title.x = element_text(size = 11),
         plot.margin  = margin(4, 16, 6, 6))
@@ -443,25 +238,21 @@ ggsave(file.path(output, "Waterfall_pres_main.png"), p_pres_main_full,
 # Build the presentation figure that compares high and low environmental
 # self-identity within each lifestyle. The horizontal axis includes positive
 # values for emission increases.
-.lvl_esi <- c("Car-free","Flight-free","Meat-free")
+.lvl_esi <- c("Car-free", "Flight-free", "Meat-free")
 .ctr_esi <- setNames(c(4.6, 3.0, 1.4), .lvl_esi)
-# Place the rows for high and low identity symmetrically around each row
-# center.
 .off_esi <- 0.32
 
 pres_esi <- plot_data |>
-  filter(scenario %in% c("high_esi","low_esi")) |>
+  filter(scenario %in% c("high_esi", "low_esi")) |>
   mutate(category    = factor(as.character(category), levels = .lvl_esi),
          color_group = paste(as.character(category), label),
          ctr = .ctr_esi[as.character(category)],
          yc  = ctr + if_else(scenario == "high_esi", .off_esi, -.off_esi))
 
-xr_hi   <- max(c(pres_esi$x_mid, pres_esi$x_end), na.rm = TRUE)
-xr_lo   <- min(c(pres_esi$x_mid, pres_esi$x_end, 0), na.rm = TRUE)
-x_top_e <- ceiling(xr_hi / 0.5) * 0.5
-# Keep tick marks at intervals of 0.5 while clipping the right axis limit
-# before +0.5 to prevent excess empty space on the right.
-x_bot_e <- floor(min(xr_lo, 0) / 0.5) * 0.5
+xr_hi     <- max(c(pres_esi$x_mid, pres_esi$x_end), na.rm = TRUE)
+xr_lo     <- min(c(pres_esi$x_mid, pres_esi$x_end, 0), na.rm = TRUE)
+x_top_e   <- ceiling(xr_hi / 0.5) * 0.5
+x_bot_e   <- floor(min(xr_lo, 0) / 0.5) * 0.5
 blk_in_e  <- x_top_e * 1.16
 blk_out_e <- x_top_e * 1.46
 lab_x_e   <- x_top_e * 1.03
@@ -472,10 +263,9 @@ yo_ind_e <- -0.13
 
 blocks_e <- data.frame(category = factor(.lvl_esi, levels = .lvl_esi),
                        ctr = .ctr_esi[.lvl_esi])
-# Store limits for the horizontal bands in `bands_e` so that
-# `scale_x_reverse` transforms the shaded rectangles in the background
-# properly.
-bands_e  <- pres_esi |> filter(scenario == "high_esi") |> distinct(category, yc) |>
+bands_e  <- pres_esi |>
+  filter(scenario == "high_esi") |>
+  distinct(category, yc) |>
   mutate(xlo = right_lim, xhi = blk_in_e)
 
 p_pres_esi <- ggplot(pres_esi) +
@@ -516,8 +306,8 @@ p_pres_esi <- ggplot(pres_esi) +
        y = NULL) +
   theme_minimal(base_size = 12) +
   theme(panel.grid.major.y = element_blank(),
-        panel.grid.minor    = element_blank(),
-        panel.grid.major.x  = element_line(color = "#EEEEEE", linewidth = 0.5),
+        panel.grid.minor   = element_blank(),
+        panel.grid.major.x = element_line(color = "#EEEEEE", linewidth = 0.5),
         axis.text.y  = element_blank(), axis.ticks.y = element_blank(),
         axis.title.x = element_text(size = 11),
         plot.margin  = margin(4, 16, 6, 6))
@@ -541,33 +331,3 @@ p_pres_esi_full <- legend_esi / p_pres_esi + plot_layout(heights = c(1, 13))
 
 ggsave(file.path(output, "Waterfall_pres_esi.png"), p_pres_esi_full,
        units = "cm", width = 22, height = 10, dpi = 200, bg = "white")
-
-# Save the optional variant without arrows when requested by the caller.
-if (isTRUE(export_waterfall_variants)) {
-  p_main <- ggplot(pres_main) +
-    geom_vline(xintercept = 0, color = "#2c3e50", linewidth = 0.8) +
-    geom_segment(aes(x = direct_ci_low, xend = direct_ci_high,
-                     y = y_solid, yend = y_solid),
-                 color = "grey45", linewidth = 0.5, alpha = 0.8, na.rm = TRUE) +
-    geom_segment(aes(x = baseline, xend = x_mid, y = y_solid, yend = y_solid,
-                     linetype = "Direct effect"), color = "black", linewidth = 1) +
-    geom_segment(aes(x = x_mid, xend = x_mid, y = y_solid, yend = y_dotted),
-                 linetype = "dotted", linewidth = 0.8, color = "black") +
-    geom_segment(aes(x = x_mid, xend = x_end, y = y_dotted, yend = y_dotted,
-                     linetype = "Indirect effect"), color = "black", linewidth = 0.9) +
-    geom_segment(aes(x = total_ci_low, xend = total_ci_high,
-                     y = y_dotted, yend = y_dotted),
-                 color = "grey45", linewidth = 0.5, alpha = 0.8, na.rm = TRUE) +
-    geom_segment(aes(x = x_end, xend = x_end, y = y_dotted - 0.06, yend = y_dotted + 0.06),
-                 color = "black", linewidth = 1.2) +
-    geom_segment(aes(x = rebound_plot_x, xend = rebound_plot_x,
-                     y = y_solid - 0.06, yend = y_solid + 0.06,
-                     linetype = "Re-spending benchmark"),
-                 color = "#CC79A7", linewidth = 1.4, na.rm = TRUE) +
-    facet_grid(category ~ ., switch = "y") +
-    scale_linetype_manual(values = .linetypes_main) +
-    scale_y_continuous(limits = c(1.35, 1.7), expand = c(0,0)) +
-    scale_x_continuous(breaks = seq(0, 2, 0.5)) + .theme_wf(strip_size = 10)
-  ggsave(file.path(output, "Waterfall_main_no_arrows.png"), p_main,
-         units = "cm", width = 20, height = 10)
-}

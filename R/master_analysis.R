@@ -20,8 +20,8 @@ setwd(CODE_DIR)
 options(konsumtion.code_dir = CODE_DIR)
 
 required_packages <- c(
-  "data.table", "dplyr", "stringr", "purrr", "tidyr", "readr", "haven", "readxl",
-  "clock", "collapse", "zoo", "lubridate", "ggplot2", "jtools", "interactions",
+  "data.table", "dplyr", "stringr", "tidyr", "readr", "haven", "readxl",
+  "clock", "collapse", "zoo", "lubridate", "ggplot2",
   "stargazer", "broom", "tidysdm", "gt", "boot", "sandwich", "lmtest",
   "gridExtra", "patchwork", "psych"
 )
@@ -113,6 +113,9 @@ source_R("50_regressions.R")
 
 cat("--- [55] Computing re-spending benchmark and non-adopter baselines ---\n")
 source_R("55_benchmark_baselines.R")
+
+cat("--- [58] Preparing waterfall components and plotting coordinates ---\n")
+source_R("58_waterfall_data.R")
 
 cat("--- [60] Creating waterfall plots ---\n")
 source_R("60_waterfall.R")
