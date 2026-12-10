@@ -105,8 +105,11 @@ for (filename in names(files)) {
     next
   }
 
-  old_columns <- setdiff(names(old), c(keys, "X"))
-  new_columns <- setdiff(names(new), c(keys, "X"))
+  # Ignore unnamed row-name columns written by `write.csv(..., row.names = TRUE)`:
+  # `read.csv(..., check.names = FALSE)` reads those headers as `""`, whereas
+  # default `read.csv()` renames them to `"X"`.
+  old_columns <- setdiff(names(old), c(keys, "X", ""))
+  new_columns <- setdiff(names(new), c(keys, "X", ""))
   common_columns <- intersect(old_columns, new_columns)
   status$previous_only_columns <- paste(setdiff(old_columns, new_columns), collapse = ", ")
   status$current_only_columns <- paste(setdiff(new_columns, old_columns), collapse = ", ")
