@@ -9,10 +9,6 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
-if (!exists("plot_data") || !"rebound_plot_x" %in% names(plot_data)) {
-  source_R("58_waterfall_data.R")
-}
-
 # Reuse shared lifestyle palettes from `00_constants.R` and define waterfall
 # line styles and theme.
 .linetypes_main <- c("Direct effect" = "solid",

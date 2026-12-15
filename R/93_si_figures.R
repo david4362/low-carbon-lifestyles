@@ -1,7 +1,6 @@
 # Create four supplementary coefficient plots from the exported CSV tables in
-# `output` (defaulting to `results/` when run standalone). This script saves
-# `si_forest_main.png`, `si_threshold_sensitivity.png`, `si_forest_diet.png`,
-# and `si_forest_robustness.png`.
+# `output`. Saves `si_forest_main.png`, `si_threshold_sensitivity.png`,
+# `si_forest_diet.png`, and `si_forest_robustness.png`.
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -9,13 +8,7 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 
-if (!exists("output") || is.null(output) || !nzchar(output)) output <- "results"
-
-lifestyle_labels <- if (exists("LIFESTYLE_DISPLAY_LABELS")) {
-  LIFESTYLE_DISPLAY_LABELS
-} else {
-  c("no_car" = "Car-free", "no_flying" = "Flight-free", "no_meat" = "Meat-free")
-}
+lifestyle_labels = LIFESTYLE_DISPLAY_LABELS
 
 theme_forest <- function() {
   theme_minimal(base_size = 10) +

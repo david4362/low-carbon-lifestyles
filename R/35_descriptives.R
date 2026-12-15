@@ -108,14 +108,13 @@ print(env_fa$loadings)
 cat(sprintf("  Variance explained: %.1f%%\n\n  ESI by lifestyle:\n",
             env_fa$Vaccounted[2, 1] * 100))
 for (lf in LIFESTYLES) {
-  ad <- desc_data[desc_data[[lf]] == TRUE,  "esi", drop = TRUE]
-  na <- desc_data[desc_data[[lf]] == FALSE, "esi", drop = TRUE]
-  ad <- ad[is.finite(ad)]; na <- na[is.finite(na)]
-  pv <- if (length(ad) >= 2 && length(na) >= 2)
-    tryCatch(t.test(ad, na)$p.value, error = function(e) NA_real_) else NA_real_
-  cat(sprintf("    %s: adopters %.2f (n=%d), non-adopters %.2f (n=%d), p=%s\n",
-              lf, mean(ad), length(ad), mean(na), length(na),
-              if (is.na(pv)) "NA" else sprintf("%.4f", pv)))
+  ad = desc_data[desc_data[[lf]] == TRUE,  "esi", drop = TRUE]
+  na = desc_data[desc_data[[lf]] == FALSE, "esi", drop = TRUE]
+  ad = ad[is.finite(ad)]
+  na = na[is.finite(na)]
+  pv = t.test(ad, na)$p.value
+  cat(sprintf("    %s: adopters %.2f (n=%d), non-adopters %.2f (n=%d), p=%.4f\n",
+              lf, mean(ad), length(ad), mean(na), length(na), pv))
 }
 ggsave(file.path(output, "esi_distribution.png"),
        ggplot(desc_data |> filter(is.finite(esi)), aes(x = esi)) +
@@ -144,19 +143,17 @@ for (lf in LIFESTYLES) {
                                        is.finite(person_indirect$resid_indirect)]
   na <- person_indirect$resid_indirect[person_indirect[[lf]] %in% FALSE &
                                        is.finite(person_indirect$resid_indirect)]
-  if (length(ad) > 1 && length(na) > 1) {
-    k  <- ks.test(ad, na)
-    sa <- round(100 * mean(ad > 0), 1)
-    sn <- round(100 * mean(na > 0), 1)
-    ks_results <- bind_rows(ks_results, tibble(
-      Lifestyle = lf, KS_D = round(k$statistic, 4),
-      KS_p = format.pval(k$p.value, digits = 4),
-      Mean_adopters = round(mean(ad), 1), Mean_nonadopters = round(mean(na), 1),
-      Median_adopters = round(median(ad), 1), Median_nonadopters = round(median(na), 1),
-      Share_positive_adopters = sa, Share_positive_nonadopters = sn))
-    cat(sprintf("  %s: KS D = %.4f, p = %s | %%positive: adopters=%.1f%%, non-adopters=%.1f%%\n",
-                lf, k$statistic, format.pval(k$p.value), sa, sn))
-  }
+  k  = ks.test(ad, na)
+  sa = round(100 * mean(ad > 0), 1)
+  sn = round(100 * mean(na > 0), 1)
+  ks_results = bind_rows(ks_results, tibble(
+    Lifestyle = lf, KS_D = round(k$statistic, 4),
+    KS_p = format.pval(k$p.value, digits = 4),
+    Mean_adopters = round(mean(ad), 1), Mean_nonadopters = round(mean(na), 1),
+    Median_adopters = round(median(ad), 1), Median_nonadopters = round(median(na), 1),
+    Share_positive_adopters = sa, Share_positive_nonadopters = sn))
+  cat(sprintf("  %s: KS D = %.4f, p = %s | %%positive: adopters=%.1f%%, non-adopters=%.1f%%\n",
+              lf, k$statistic, format.pval(k$p.value), sa, sn))
 }
 write.csv(ks_results, file.path(output, "distributional_ks_tests.csv"), row.names = FALSE)
 cat("  Saved: distributional_ks_tests.csv\n\n")

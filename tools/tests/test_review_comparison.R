@@ -1,4 +1,3 @@
-setwd("R")
 root <- tempfile("review-comparison-")
 dir.create(root)
 old <- file.path(root, "old")
@@ -23,7 +22,7 @@ write.csv(data.frame(model_name = "Total emissions Diet", term = "no_meatTRUE", 
           file.path(old, "additive regressions co2e.csv"), row.names = TRUE)
 write.csv(data.frame(model_name = "Total emissions Diet", term = "no_meatTRUE", estimate = -105),
           file.path(new, "additive regressions co2e.csv"), row.names = TRUE)
-script <- normalizePath("compare_review_exports.R")
+script <- normalizePath(file.path("tools", "compare_review_exports.R"))
 result <- system2(file.path(R.home("bin"), "Rscript"), c(shQuote(script), shQuote(old), shQuote(new)),
                   stdout = TRUE, stderr = TRUE)
 if (!is.null(attr(result, "status"))) stop(paste(result, collapse = "\n"))

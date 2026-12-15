@@ -17,33 +17,24 @@ suppressPackageStartupMessages({
   library(sandwich)
 })
 
-# Load the regression tables from the additive and interaction models that
-# `40_interactions.R` exported.
-lm_models_df        <- read.csv(file.path(output, "interaction regressions co2e.csv")) |> select(-X)
-lm_additive_co2e_df <- read.csv(file.path(output, "additive regressions co2e.csv"))
-lm_additive_kr_df   <- read.csv(file.path(output, "additive regressions kr.csv"))
+lm_models_df        = read.csv(file.path(output, "interaction regressions co2e.csv")) |> select(-X)
+lm_additive_co2e_df = read.csv(file.path(output, "additive regressions co2e.csv"))
+lm_additive_kr_df   = read.csv(file.path(output, "additive regressions kr.csv"))
 
-# Compute the benchmark for proportional re-spending from direct spending
-# differences and non-focal carbon intensity using the shared helpers in
-# `01_utils.R`.
-unspent <- lm_additive_kr_df |>
+# Compute the proportional re-spending benchmark from direct spending
+# differences and non-focal carbon intensity.
+unspent = lm_additive_kr_df |>
   filter(grepl("Direct", model_name),
          grepl("no_car|no_flying|no_meat", term),
          !grepl("esi", term)) |>
   select(estimate, term)
 
-.intensity_tbl <- if (exists("intensity_data")) {
-  intensity_data
-} else {
-  compute_indirect_intensity_data(selected_emissions, selected_spending, target_data)
-}
-
-rebound <- tibble(
+rebound = tibble(
   term      = paste0(LIFESTYLES, "TRUE"),
   non_focal = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
-                     intensity_data = .intensity_tbl, adopter = FALSE),
+                     intensity_data = intensity_data, adopter = FALSE),
   focal     = vapply(LIFESTYLES, compute_non_focal_intensity, numeric(1),
-                     intensity_data = .intensity_tbl, adopter = TRUE)
+                     intensity_data = intensity_data, adopter = TRUE)
 ) |>
   left_join(unspent, by = "term") |>
   mutate(
@@ -58,9 +49,9 @@ rebound <- tibble(
   select(category, scenario, direct_spending_change_kr, focal, non_focal,
          rebound_focal, rebound_non_focal, rebound_mean)
 
-# Extract direct and indirect estimates from the interaction models for each
-# lifestyle.
-stage_components <- lm_models_df |>
+# Extract direct and indirect estimates from the interaction models for the
+# +/- 1 SD ESI scenarios.
+stage_components = lm_models_df |>
   filter(grepl("Direct|Indirect", model_name),
          grepl("no_car|no_flying|no_meat", term)) |>
   mutate(
@@ -70,38 +61,34 @@ stage_components <- lm_models_df |>
       str_detect(term, "meat")   ~ "Meat-free"
     ),
     stage          = if_else(str_detect(model_name, "Indirect"), "indirect", "direct"),
-    is_interaction = str_detect(term, "esi:"),
-    std_error      = if ("std.error" %in% names(lm_models_df)) std.error else NA_real_
+    is_interaction = str_detect(term, "esi:")
   ) |>
   group_by(category, stage) |>
   summarise(
-    base_val   = sum(estimate[!is_interaction]),
-    inter_val  = sum(estimate[is_interaction]),
-    base_se    = sqrt(sum((std_error[!is_interaction])^2, na.rm = TRUE)),
-    inter_se   = sqrt(sum((std_error[is_interaction])^2, na.rm = TRUE)),
-    average    = -base_val / 1000,
-    average_se = base_se / 1000,
-    .groups    = "drop"
+    base_val  = sum(estimate[!is_interaction]),
+    inter_val = sum(estimate[is_interaction]),
+    base_se   = sqrt(sum((std.error[!is_interaction])^2, na.rm = TRUE)),
+    inter_se  = sqrt(sum((std.error[is_interaction])^2, na.rm = TRUE)),
+    .groups   = "drop"
   )
 
-# Use additive estimates for the average scenario. Use interaction estimates
-# for the low and high environmental self-identity scenarios.
+# Use additive estimates for the average scenario (tCO2e reduction sign).
 stage_components$additive_val <- NA_real_
-stage_components$additive_se <- NA_real_
+stage_components$additive_se  <- NA_real_
 for (i in seq_len(nrow(stage_components))) {
-  term <- switch(as.character(stage_components$category[i]),
-                 "Car-free" = "no_carTRUE",
-                 "Flight-free" = "no_flyingTRUE",
-                 "Meat-free" = "no_meatTRUE")
-  prefix <- if (stage_components$stage[i] == "direct") "Direct emissions " else "Indirect emissions "
-  row <- lm_additive_co2e_df$term == term & startsWith(lm_additive_co2e_df$model_name, prefix)
+  term = switch(as.character(stage_components$category[i]),
+                "Car-free"    = "no_carTRUE",
+                "Flight-free" = "no_flyingTRUE",
+                "Meat-free"   = "no_meatTRUE")
+  prefix = if (stage_components$stage[i] == "direct") "Direct emissions " else "Indirect emissions "
+  row    = lm_additive_co2e_df$term == term & startsWith(lm_additive_co2e_df$model_name, prefix)
   stage_components$additive_val[i] <- lm_additive_co2e_df$estimate[row]
-  stage_components$additive_se[i] <- lm_additive_co2e_df$std.error[row]
+  stage_components$additive_se[i]  <- lm_additive_co2e_df$std.error[row]
 }
-stage_components$average <- -stage_components$additive_val / 1000
-stage_components$average_se <- stage_components$additive_se / 1000
+stage_components$average    <- -stage_components$additive_val / 1000
+stage_components$average_se <-  stage_components$additive_se / 1000
 
-esi_main_effects <- lm_models_df |>
+esi_main_effects = lm_models_df |>
   filter(grepl("Direct|Indirect", model_name), term == "esi") |>
   mutate(
     category = case_when(
@@ -109,34 +96,32 @@ esi_main_effects <- lm_models_df |>
       str_detect(model_name, regex("air|fly",   ignore_case = TRUE)) ~ "Flight-free",
       str_detect(model_name, regex("meat|diet", ignore_case = TRUE)) ~ "Meat-free"
     ),
-    stage  = if_else(str_detect(model_name, "Indirect"), "indirect", "direct"),
-    esi_se = if ("std.error" %in% names(lm_models_df)) std.error else NA_real_
+    stage = if_else(str_detect(model_name, "Indirect"), "indirect", "direct")
   ) |>
-  select(category, stage, esi_main = estimate, esi_se)
+  select(category, stage, esi_main = estimate, esi_se = std.error)
 
-# Compute the HC3 standard error for the combined lifestyle and identity
-# effect at one standard deviation above or below mean identity.
-.lincomb_se <- function(category, stage, esi_val) {
-  model_label <- paste(if (stage == "direct") "Direct" else "Indirect",
-                       "emissions",
-                       switch(category,
-                              "Car-free" = "Car ownership",
-                              "Flight-free" = "Air travel",
-                              "Meat-free" = "Diet"))
-  ls_term <- switch(category,
-                    "Car-free" = "no_carTRUE",
-                    "Flight-free" = "no_flyingTRUE",
-                    "Meat-free" = "no_meatTRUE")
-  m  <- lm_models[[model_label]]
-  V  <- vcovHC(m, type = "HC3")
-  ix <- paste0("esi:", ls_term)
-  if (!ix %in% rownames(V)) ix <- paste0(ls_term, ":esi")
-  terms    <- c(ls_term, "esi", ix)
-  contrast <- c(1, esi_val, esi_val)
+# Compute the HC3 standard error for the combined lifestyle and ESI effect at
+# +1 SD or -1 SD ESI.
+.lincomb_se = function(category, stage, esi_val) {
+  model_label = paste(
+    if (stage == "direct") "Direct" else "Indirect",
+    "emissions",
+    switch(category,
+           "Car-free"    = "Car ownership",
+           "Flight-free" = "Air travel",
+           "Meat-free"   = "Diet")
+  )
+  ls_term = switch(category,
+                   "Car-free"    = "no_carTRUE",
+                   "Flight-free" = "no_flyingTRUE",
+                   "Meat-free"   = "no_meatTRUE")
+  V        = vcovHC(lm_models[[model_label]], type = "HC3")
+  terms    = c(ls_term, "esi", paste0("esi:", ls_term))
+  contrast = c(1, esi_val, esi_val)
   sqrt(as.numeric(t(contrast) %*% V[terms, terms] %*% contrast)) / 1000
 }
 
-stage_components <- stage_components |>
+stage_components = stage_components |>
   left_join(esi_main_effects, by = c("category", "stage")) |>
   mutate(
     high_esi = -(base_val + inter_val + esi_main) / 1000,
@@ -145,11 +130,14 @@ stage_components <- stage_components |>
   rowwise() |>
   mutate(high_esi_se = .lincomb_se(category, stage,  1),
          low_esi_se  = .lincomb_se(category, stage, -1)) |>
-  ungroup()
+  ungroup() |>
+  select(category, stage, base_val, inter_val, base_se, inter_se,
+         average, average_se, additive_val, additive_se,
+         esi_main, esi_se, high_esi, low_esi, high_esi_se, low_esi_se)
 
-# Reshape the stage estimates, confidence intervals, and benchmark values
-# into plotting coordinates.
-plot_data <- stage_components |>
+# Reshape stage estimates, confidence intervals, and benchmark values into
+# plotting coordinates.
+plot_data = stage_components |>
   pivot_longer(c(high_esi, average, low_esi),
                names_to = "scenario", values_to = "value") |>
   select(category, stage, scenario, value) |>
@@ -192,7 +180,7 @@ plot_data <- stage_components |>
   mutate(rebound_plot_x = x_mid - rebound_non_focal)
 
 # Order lifestyles by the absolute size of their average total effect.
-.cat_order <- plot_data |>
+.cat_order = plot_data |>
   filter(scenario == "average") |>
   group_by(category) |>
   summarise(m = abs(mean(x_end, na.rm = TRUE)), .groups = "drop") |>
@@ -200,7 +188,7 @@ plot_data <- stage_components |>
   pull(category) |>
   as.character()
 
-plot_data <- plot_data |>
+plot_data = plot_data |>
   mutate(
     category = factor(as.character(category), levels = .cat_order),
     indirect_sign = case_when(indirect > 0 ~ "positive",

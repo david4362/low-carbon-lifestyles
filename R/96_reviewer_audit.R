@@ -66,35 +66,34 @@ local({
   write.csv(do.call(rbind, missing_rows), file.path(output, "review_model_missingness.csv"),
             row.names = FALSE)
 
-  plot_values <- read.csv(file.path(output, "waterfall_plot_values.csv"))
-  labels <- c(no_car = "Car-free", no_flying = "Flight-free", no_meat = "Meat-free")
-  benchmark_rows <- list()
+  plot_values = read.csv(file.path(output, "waterfall_plot_values.csv"))
+  benchmark_rows = list()
   for (i in seq_along(LIFESTYLES)) {
-    lifestyle <- LIFESTYLES[i]
-    term <- paste0(lifestyle, "TRUE")
-    direct_index <- 3 * i - 1
-    indirect_index <- 3 * i
-    total_index <- 3 * i - 2
-    coefficient <- function(models, index) unname(coef(models[[index]])[term])
+    lifestyle = LIFESTYLES[i]
+    term = paste0(lifestyle, "TRUE")
+    direct_index = 3 * i - 1
+    indirect_index = 3 * i
+    total_index = 3 * i - 2
+    coefficient = function(models, index) unname(coef(models[[index]])[term])
 
-    focal_spending <- coefficient(add_kr_res$models, direct_index)
-    non_focal_spending <- coefficient(add_kr_res$models, indirect_index)
-    total_spending <- coefficient(add_kr_res$models, total_index)
-    focal_emissions <- coefficient(add_co2e_res$models, direct_index)
-    non_focal_emissions <- coefficient(add_co2e_res$models, indirect_index)
-    total_emissions <- coefficient(add_co2e_res$models, total_index)
+    focal_spending = coefficient(add_kr_res$models, direct_index)
+    non_focal_spending = coefficient(add_kr_res$models, indirect_index)
+    total_spending = coefficient(add_kr_res$models, total_index)
+    focal_emissions = coefficient(add_co2e_res$models, direct_index)
+    non_focal_emissions = coefficient(add_co2e_res$models, indirect_index)
+    total_emissions = coefficient(add_co2e_res$models, total_index)
 
-    non_adopters <- intensity_data[
+    non_adopters = intensity_data[
       !is.na(intensity_data[[lifestyle]]) & !intensity_data[[lifestyle]], , drop = FALSE
     ]
-    suffix <- sub("no_", "", lifestyle)
-    non_focal_kr <- sum(non_adopters[[paste0("indirect_", suffix, "_kr")]])
-    non_focal_co2e <- sum(non_adopters[[paste0("indirect_", suffix, "_co2e")]])
-    intensity <- non_focal_co2e / non_focal_kr
-    benchmark <- -focal_spending * intensity
-    exported <- benchmark_table[benchmark_table$Lifestyle == lifestyle, , drop = FALSE]
-    plotted <- plot_values[plot_values$category == labels[[lifestyle]] &
-                             plot_values$scenario == "average", , drop = FALSE]
+    suffix = sub("no_", "", lifestyle)
+    non_focal_kr = sum(non_adopters[[paste0("indirect_", suffix, "_kr")]])
+    non_focal_co2e = sum(non_adopters[[paste0("indirect_", suffix, "_co2e")]])
+    intensity = non_focal_co2e / non_focal_kr
+    benchmark = -focal_spending * intensity
+    exported = benchmark_table[benchmark_table$Lifestyle == lifestyle, , drop = FALSE]
+    plotted = plot_values[plot_values$category == LIFESTYLE_DISPLAY_LABELS[[lifestyle]] &
+                            plot_values$scenario == "average", , drop = FALSE]
 
     benchmark_rows[[i]] <- data.frame(
       lifestyle = lifestyle,

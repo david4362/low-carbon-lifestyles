@@ -1,7 +1,7 @@
 setwd("R")
 lines <- readLines("58_waterfall_data.R")
 first <- grep("^stage_components\\$additive_val <-", lines)
-last <- grep("^stage_components\\$average_se <-", lines)
+last  <- grep("^stage_components\\$average_se <-", lines)
 stopifnot(length(first) == 1, length(last) == 1, first < last)
 stage_components <- data.frame(
   category = rep(c("Car-free", "Flight-free", "Meat-free"), each = 2),

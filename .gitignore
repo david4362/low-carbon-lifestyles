@@ -45,6 +45,7 @@ Rplots.pdf
 default_filter.RData
 output/
 output_test/
+cache/
 results/
 
 # Temporary analysis scripts

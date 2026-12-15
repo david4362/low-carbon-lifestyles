@@ -1,7 +1,7 @@
 # Compare exported aggregate CSV tables from two TRE runs and write
 # file-level and value-level comparison tables to the output directory of the
 # current run. Run this script from the project root with:
-#   Rscript R/compare_review_exports.R <previous-output-dir> <current-output-dir>
+#   Rscript tools/compare_review_exports.R <previous-output-dir> <current-output-dir>
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2) {

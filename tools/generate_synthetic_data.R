@@ -1,6 +1,6 @@
 # Generate synthetic study tables so that the analysis pipeline can be tested
-# outside the TRE. Run `source("R/generate_synthetic_data.R")` to write
-# `default_filter.RData` with all required input tables.
+# outside the TRE. Run `source("tools/generate_synthetic_data.R")` from the
+# project root to write `default_filter.RData` with all required input tables.
 
 library(dplyr)
 library(tidyr)
