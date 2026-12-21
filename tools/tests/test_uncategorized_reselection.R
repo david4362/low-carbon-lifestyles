@@ -25,6 +25,7 @@ sample_flow_data = list(
   valid_aids_consecutivemonths = character(),
   random_sample                = "F",
   not_unknown_edu              = character(),
+  valid_aids_density           = character(),
   valid_aids_income            = character(),
   all_aids                     = character()
 )

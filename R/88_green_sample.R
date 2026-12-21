@@ -13,7 +13,8 @@ local({
 
   green_single   = users |> filter(profile.field_profile_household_adults <= MAX_ADULTS_DEFAULT) |> pull(aid)
   green_edu      = users |> filter(Sun2020Niva != 999) |> pull(aid)
-  green_eligible = Reduce(intersect, list(green_aids_all, green_single, green_edu,
+  green_density  = users |> filter(!is.na(pop_density)) |> pull(aid)
+  green_eligible = Reduce(intersect, list(green_aids_all, green_single, green_edu, green_density,
                                           unique(monthly_spending$aid)))
   # Require at least 1,000 SEK monthly non-cost spending per month in the
   # green-sample replication window.

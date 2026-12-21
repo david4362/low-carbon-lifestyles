@@ -50,7 +50,7 @@ The log records R console output, messages and warnings that reach the runner, t
 
 ## Review the new outputs
 
-- Use `sample_flow.csv` and `review_sample_model_audit.csv` to check the missing-income exclusion (`valid_aids_income`), credit-card exclusion, eligible sample, and each fitted model's complete-case N. The manuscript's current claims are included as comparison values, not assumed to be correct.
+- Use `sample_flow.csv` and `review_sample_model_audit.csv` to check the missing-density exclusion (`valid_aids_density`), the missing-income exclusion (`valid_aids_income`), credit-card exclusion, eligible sample, and each fitted model's complete-case N. The manuscript's current claims are included as comparison values, not assumed to be correct.
 - Use `income_source_audit.csv` to check how many analytical participants received exact calendar-year SCB LISA income (`scb_window_match`), partial or full 2023 carry-forward (`scb_partial_carryforward`, `scb_carryforward_only`), or bank-income fallback (`kk_fallback`).
 - Use `review_model_missingness.csv` to identify which model variables have missing values. It contains aggregate counts, not participant identifiers.
 - Use `account_coverage_descriptives.csv` and `account_coverage_balance.csv` to review account counts by lifestyle and associations with ESI. Use `account_coverage_robustness.csv` for account-adjusted, account-stratified, and spending-to-income-restricted models.

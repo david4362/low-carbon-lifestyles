@@ -214,6 +214,10 @@ hometypes <- sample(c("Lägenhet", "Villa/Radhus"), N_USERS, replace = TRUE)
 municipalities <- sample(c("Stockholm", "Göteborg", "Malmö", "Uppsala", "Other"), 
                          N_USERS, replace = TRUE, prob = c(0.15, 0.08, 0.05, 0.04, 0.68))
 pop_density <- exp(rnorm(N_USERS, log(500), 1.5))
+# Leave every 50th synthetic participant without a DeSO density (to exercise
+# the missing-density exclusion filter). Fixed positions keep the random-number
+# sequence of every later draw unchanged.
+pop_density[seq(10, N_USERS, by = 50)] <- NA_real_
 n_cars <- rbinom(N_USERS, 3, 0.3)
 diets <- sample(c("mixed", "vegetarian", "vegfish", "vegan"), N_USERS, 
                 replace = TRUE, prob = c(0.75, 0.10, 0.10, 0.05))

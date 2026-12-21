@@ -53,7 +53,7 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources every numbe
 | `10_load_data.R` | Self-contained data loader: reads raw TRE files (including LISA 2018–2023 `DispInk04`), deduplicates and joins tables, applies the aviation override, and writes `cache/`. It loads only the real TRE data |
 | `11_read_cache.R` | Restores the six processed TRE tables from `cache/` and reloads the category lookup CSVs |
 | `12_load_mock.R` | Local pipeline tests only: loads the synthetic `default_filter.RData` in place of the TRE data, applies the aviation override, and reloads the category lookup CSVs. `master_analysis.R` sources it instead of `10_load_data.R` or `11_read_cache.R` in mock mode |
-| `20_filter_data.R` | Aggregates daily transactions to monthly spending and emissions and applies the analytical inclusion criteria (including observed SCB or bank income) and 12-month window selection |
+| `20_filter_data.R` | Aggregates daily transactions to monthly spending and emissions and applies the analytical inclusion criteria (including a matched DeSO population density and observed SCB or bank income) and 12-month window selection |
 | `25_sample_flow.R` | Applies the credit-card-transfer exclusion (>30% share) and exports sequential inclusion counts (`sample_flow.csv`) |
 | `30_stat_vars.R` | Builds ESI (factor analysis on 3 survey items), control variables (linear mean-centered monthly income without a missingness dummy), and lifestyle indicators (`no_car`, `no_flying`, `no_meat`) |
 | `32_apply_p99_caps.R` | Caps annual person-category totals at the 99th percentile for `_other` and financial categories (`p99_cap_thresholds.csv`) |

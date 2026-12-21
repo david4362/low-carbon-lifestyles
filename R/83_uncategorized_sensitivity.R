@@ -9,7 +9,7 @@
 
 local({
   # Start from participants passing all non-window filters (single-adult
-  # household, random sample, known education).
+  # household, random sample, known education, matched DeSO density).
   fixed_ids = unique(users$aid)
   for (name in setdiff(names(sample_flow_data), c("valid_aids_consecutivemonths", "valid_aids_income"))) {
     fixed_ids = setdiff(fixed_ids, sample_flow_data[[name]])

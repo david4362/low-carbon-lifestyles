@@ -89,6 +89,9 @@ filter_sets = list(
   valid_aids_consecutivemonths = monthly_spending |> semi_join(selected_months, by = c("aid", "date")) |> pull(aid) |> unique(),
   random_sample                = users |> filter(randomsample == 1) |> pull(aid) |> unique(),
   not_unknown_edu              = users |> filter(Sun2020Niva != 999) |> pull(aid) |> unique(),
+  # Population density is a model control, so participants without a matched
+  # DeSO density cannot enter any regression.
+  valid_aids_density           = users |> filter(!is.na(pop_density)) |> pull(aid) |> unique(),
   valid_aids_income            = window_income_all |> filter(!is.na(monthly_income)) |> pull(aid),
   all_aids                     = all_aids
 )

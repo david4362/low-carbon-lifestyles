@@ -354,6 +354,9 @@ build_control_data = function(users, scb_incomes, monthly_incomes, months, aids)
     mutate(income_centered = monthly_income - mean(monthly_income, na.rm = TRUE)) |>
     select(aid, income_centered)
 
+  # Log population density centered on the analytical sample mean. Every
+  # participant has a density value because `20_filter_data.R` and
+  # `88_green_sample.R` exclude participants without a matched DeSO density.
   users |>
     filter(aid %in% aids) |>
     mutate(pop_density_log_centered = log(pop_density) - mean(log(pop_density))) |>

@@ -38,7 +38,7 @@ local({
   for (d in c(income_dir, survey_dir, misc_dir, scb_dir)) dir.create(d, recursive = TRUE)
 
   dates = seq(as.Date("2018-01-15"), by = "month", length.out = 14)
-  tx = expand.grid(aid = c("A", "B", "D"), date = dates, stringsAsFactors = FALSE)
+  tx = expand.grid(aid = c("A", "B", "D", "E"), date = dates, stringsAsFactors = FALSE)
   tx$aviationkr_pr2 = 10
   tx$aviationco2e_pr2 = 999
   tx$grocerieskr_pr2 = 100
@@ -51,40 +51,42 @@ local({
   write_dta(tx, file.path(konsumtion, "full_data_prerecats_postt_260121.dta"))
 
   app = data.frame(
-    aid = c("A", "A", "A", "B", "C", "D"),
-    date = as.Date(c("2019-01-01", "2020-01-01", NA, "2020-01-01", "2020-01-01", "2020-01-01")),
-    `user-created` = as.Date(rep("2022-01-01", 6)),
-    `nr-of-bank-accounts` = c(1, 2, 99, 1, 1, 1),
-    `profile:hometype` = c("Villa", "Radhus", "Lägenhet", "Lägenhet", "Villa", "Lägenhet"),
-    `profile:kommun` = c("Göteborg", "Göteborg", "Stockholm", "Malmö", "Uppsala", "Malmö"),
-    `profile:ncars` = c(1, 0, 1, 1, 0, 1),
+    aid = c("A", "A", "A", "B", "C", "D", "E"),
+    date = as.Date(c("2019-01-01", "2020-01-01", NA, "2020-01-01", "2020-01-01", "2020-01-01", "2020-01-01")),
+    `user-created` = as.Date(rep("2022-01-01", 7)),
+    `nr-of-bank-accounts` = c(1, 2, 99, 1, 1, 1, 1),
+    `profile:hometype` = c("Villa", "Radhus", "Lägenhet", "Lägenhet", "Villa", "Lägenhet", "Lägenhet"),
+    `profile:kommun` = c("Göteborg", "Göteborg", "Stockholm", "Malmö", "Uppsala", "Malmö", "Uppsala"),
+    `profile:ncars` = c(1, 0, 1, 1, 0, 1, 1),
     `profile:field_profile_household_adults` = 1, `profile:field_profile_household_children` = 0,
-    `profile:field_food_diet` = c("mixed", "vegetarian", "mixed", "mixed", "mixed", "mixed"), check.names = FALSE
+    `profile:field_food_diet` = c("mixed", "vegetarian", "mixed", "mixed", "mixed", "mixed", "mixed"), check.names = FALSE
   )
   fwrite(app, file.path(konsumtion, "kk-handels-data-dynamic-2024-09-16.csv"))
 
   # Write synthetic survey as CSV; the temporary copy of `10_load_data.R` reads
   # it with `fread`. Include an unsubmitted NA row for `A` to verify that
   # incomplete rows never overwrite submitted ones.
-  survey = data.frame(ef_id = c("A", "A", "A", "B", "D"),
-                      submitdate = c("2024-01-01", "2024-02-01", NA_character_, "2024-01-01", "2024-01-01"),
-                      array3_8 = c(1, 2, NA, 3, 2), array3_9 = c(1, 2, NA, 3, 2), array3_11 = c(1, 2, NA, 3, 2))
+  survey = data.frame(ef_id = c("A", "A", "A", "B", "D", "E"),
+                      submitdate = c("2024-01-01", "2024-02-01", NA_character_, "2024-01-01", "2024-01-01", "2024-01-01"),
+                      array3_8 = c(1, 2, NA, 3, 2, 2), array3_9 = c(1, 2, NA, 3, 2, 2), array3_11 = c(1, 2, NA, 3, 2, 2))
   fwrite(survey, file.path(survey_dir, "1648_Svalna_Data.xlsx"))
-  frame = data.frame(efid = c("A", "A", "B", "C", "D", "FRAME"), order = c(1, 2, 1, 1, 1, 1),
-                     age = c(40, 90, 50, 60, 35, 30), gender = c("K", "M", "Man", "Kvinna", "Man", "M"),
-                     randomsample = c(1, 0, 1, 0, 1, 1), postort = "Göteborg")
+  frame = data.frame(efid = c("A", "A", "B", "C", "D", "E", "FRAME"), order = c(1, 2, 1, 1, 1, 1, 1),
+                     age = c(40, 90, 50, 60, 35, 45, 30), gender = c("K", "M", "Man", "Kvinna", "Man", "Kvinna", "M"),
+                     randomsample = c(1, 0, 1, 0, 1, 1, 1), postort = "Göteborg")
   write_dta(frame, file.path(misc_dir, "efid_demographics.dta"))
 
-  fwrite(data.frame(LopNr = 1:3, aid = c("A", "B", "D")), file.path(scb_dir, "JE_Lev_KopplingLopNr.txt"), sep = "\t")
+  # Participant E is linked to SCB and has education and income, but has no row
+  # in the DeSO file (excluded by valid_aids_density).
+  fwrite(data.frame(LopNr = 1:4, aid = c("A", "B", "D", "E")), file.path(scb_dir, "JE_Lev_KopplingLopNr.txt"), sep = "\t")
   fwrite(data.frame(LopNr = 1:3, DeSO = c("D1", "D2", "D2")), file.path(scb_dir, "JE_Lev_Valdelt_EU_2024.txt"), sep = "\t")
   fwrite(data.frame(deso = c("D1", "D2"), density = c(100, 200)), file.path(scb_dir, "deso_2018_density.csv"))
-  fwrite(data.frame(LopNr = 1:3, Sun2020Niva = c(400, 500, 500)), file.path(scb_dir, "JE_Lev_LISA_2024.txt"), sep = "\t")
+  fwrite(data.frame(LopNr = 1:4, Sun2020Niva = c(400, 500, 500, 500)), file.path(scb_dir, "JE_Lev_LISA_2024.txt"), sep = "\t")
   # Write annual LISA files (2018-2023) with DispInk04 in 100-SEK units.
   # Participant A has SCB income every year; B lacks SCB income (uses KK bank
   # fallback); D lacks both SCB and bank income (excluded by valid_aids_income).
   for (yr in 2018:2023) {
     disp_a = if (yr == 2018) 3000 else 3600
-    fwrite(data.frame(LopNr = 1:3, DispInk04 = c(disp_a, NA_real_, NA_real_)),
+    fwrite(data.frame(LopNr = 1:4, DispInk04 = c(disp_a, NA_real_, NA_real_, 3000)),
            file.path(scb_dir, paste0("JE_Lev_LISA_", yr, ".txt")), sep = "\t")
   }
   daily = data.frame(aid = c("A", "A", "A", "B", "B"),
@@ -199,6 +201,8 @@ local({
             real$users$Sun2020Niva[real$users$aid == "A"] == 400,
             real$users$Sun2020Niva[real$users$aid == "B"] == 500,
             real$users$pop_density[real$users$aid == "B"] == 200,
+            real$users$Sun2020Niva[real$users$aid == "E"] == 500,
+            is.na(real$users$pop_density[real$users$aid == "E"]),
             is.na(real$users$Sun2020Niva[real$users$aid == "C"]),
             real$survey$array3_8[real$survey$aid == "A"] == 2,
             "FRAME" %in% real$sampling_frame$aid,
@@ -235,13 +239,16 @@ local({
             inc_fall$income_source[inc_fall$aid == "D"] == "missing")
 
   # Verify that `20_filter_data.R` keeps SCB (`A`) and KK-fallback (`B`)
-  # participants, excludes missing-income participant (`D`), and runs
-  # identically on fresh and cached tables.
+  # participants, excludes missing-income participant (`D`) and
+  # missing-density participant (`E`), and runs identically on fresh and
+  # cached tables.
   real$output = file.path(sandbox, "output", "test-analysis")
   invisible(capture.output(source("R/20_filter_data.R", local = real)))
   stopifnot(dir.exists(real$output),
             setequal(real$selected_aids, c("A", "B")),
             "D" %in% real$filtered$valid_aids_income,
+            "E" %in% real$filtered$valid_aids_density,
+            !"E" %in% real$filtered$valid_aids_income,
             !"da_credit_.kr" %in% real$monthly_spending$category,
             !anyNA(real$monthly_spending$broad_category),
             !anyNA(real$monthly_emissions$broad_category))
@@ -252,7 +259,9 @@ local({
   stopifnot("income_centered" %in% names(ctrl_check),
             !"income_missing" %in% names(ctrl_check),
             !anyNA(ctrl_check$income_centered),
-            abs(mean(ctrl_check$income_centered)) < 1e-9)
+            abs(mean(ctrl_check$income_centered)) < 1e-9,
+            !anyNA(ctrl_check$pop_density_log_centered),
+            abs(mean(ctrl_check$pop_density_log_centered)) < 1e-9)
 
   cached$output = file.path(sandbox, "output", "test-analysis-cached")
   invisible(capture.output(source("R/20_filter_data.R", local = cached)))
