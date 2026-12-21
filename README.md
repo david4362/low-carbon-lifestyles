@@ -34,7 +34,7 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources every numbe
 | Phase | Scripts (under `R/`) |
 |---|---|
 | Foundation | `00_constants.R`, `01_run_logging.R`, `02_utils.R`, `03_csv_table_png.R` |
-| Loading, filtering & variables | `10_load_data.R` or `11_read_cache.R`, `20_filter_data.R`, `25_sample_flow.R`, `30_stat_vars.R`, `32_apply_p99_caps.R`, `35_descriptives.R` |
+| Loading, filtering & variables | `10_load_data.R` or `11_read_cache.R` (`12_load_mock.R` replaces both in local mock runs), `20_filter_data.R`, `25_sample_flow.R`, `30_stat_vars.R`, `32_apply_p99_caps.R`, `35_descriptives.R` |
 | Main models, benchmarks & figures | `40_interactions.R`, `50_regressions.R`, `55_benchmark_baselines.R`, `56_benchmark_bootstrap.R`, `58_waterfall_data.R`, `60_waterfall.R`, `70_category_waterfalls.R` |
 | Robustness & sensitivity | `80_deferred_consumption_tests.R`, `81_equivalence_income_tests.R`, `82_account_coverage.R`, `83_uncategorized_sensitivity.R`, `84_ipw_robustness.R`, `85_subgroup_sensitivity.R`, `86_p99_ladder.R`, `87_recategorized_robustness.R`, `88_green_sample.R`, `89_diet_definitions.R` |
 | SI diagnostics, figures & audit | `90_si_residuals.R`, `91_interaction_plot.R`, `92_category_decomposition_esi.R`, `93_si_figures.R`, `95_lifestyle_overlap.R`, `96_reviewer_audit.R` |
@@ -50,8 +50,9 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources every numbe
 | `01_run_logging.R` | Creates unique timestamped run directories and records console output, conditions, step boundaries, and script checksums |
 | `02_utils.R` | Reusable helpers: person-level aggregation, P99 target selection and winsorization, non-focal intensity helpers, uncategorized-window selector, window-weighted SCB income helper with bank fallback (`compute_window_income`), HC3 regression (`fit_robust`), control-data builder, and ESI construction/projection |
 | `03_csv_table_png.R` | Renders CSV output tables as PNG images for quick inspection |
-| `10_load_data.R` | Self-contained data loader: reads raw TRE files (including LISA 2018–2023 `DispInk04`), deduplicates and joins tables, applies the aviation override, and writes `cache/` (or loads a local synthetic `.RData` file in mock mode) |
+| `10_load_data.R` | Self-contained data loader: reads raw TRE files (including LISA 2018–2023 `DispInk04`), deduplicates and joins tables, applies the aviation override, and writes `cache/`. It loads only the real TRE data |
 | `11_read_cache.R` | Restores the six processed TRE tables from `cache/` and reloads the category lookup CSVs |
+| `12_load_mock.R` | Local pipeline tests only: loads the synthetic `default_filter.RData` in place of the TRE data, applies the aviation override, and reloads the category lookup CSVs. `master_analysis.R` sources it instead of `10_load_data.R` or `11_read_cache.R` in mock mode |
 | `20_filter_data.R` | Aggregates daily transactions to monthly spending and emissions and applies the analytical inclusion criteria (including observed SCB or bank income) and 12-month window selection |
 | `25_sample_flow.R` | Applies the credit-card-transfer exclusion (>30% share) and exports sequential inclusion counts (`sample_flow.csv`) |
 | `30_stat_vars.R` | Builds ESI (factor analysis on 3 survey items), control variables (linear mean-centered monthly income without a missingness dummy), and lifestyle indicators (`no_car`, `no_flying`, `no_meat`) |
@@ -112,7 +113,7 @@ source("tools/preflight_check.R", keep.source = TRUE)
 source("R/master_analysis.R", keep.source = TRUE)
 ```
 
-TRE mode reads a completed cache from `cache/` when available. Otherwise, `R/10_load_data.R` reads the raw TRE files, writes `cache/`, and stops if a required raw file is unavailable. The default `"auto"` mode uses the TRE when `TRE_ROOT` exists and otherwise loads a local `.RData` file. Explicit `"mock"` mode always uses the local file and never reads or writes `cache/`. Each run writes to a new timestamped directory under `output/`. Set `lowcarbon.sync_results = FALSE` to leave `results/` untouched.
+TRE mode reads a completed cache from `cache/` when available. Otherwise, `R/10_load_data.R` reads the raw TRE files, writes `cache/`, and stops if a required raw file is unavailable. The default `"auto"` mode uses the TRE when `TRE_ROOT` exists and otherwise runs `R/12_load_mock.R`, which loads a local synthetic `.RData` file. Explicit `"mock"` mode always runs `R/12_load_mock.R` and never reads or writes `cache/`. Each run writes to a new timestamped directory under `output/`. Set `lowcarbon.sync_results = FALSE` to leave `results/` untouched.
 
 See [`TRE_REVIEW_RUNBOOK.md`](TRE_REVIEW_RUNBOOK.md) for preflight checks, output review, and export comparison instructions.
 
@@ -132,11 +133,11 @@ options(lowcarbon.data_mode = "mock", lowcarbon.sync_results = FALSE)
 source("R/master_analysis.R", keep.source = TRUE)
 ```
 
-Set the `MOCK_DATA_FILE` environment variable to point to a different `.RData` path.
+In mock mode, `R/master_analysis.R` sources `R/12_load_mock.R` instead of the TRE loader `R/10_load_data.R`. Set the `MOCK_DATA_FILE` environment variable to point to a different `.RData` path.
 
 ## Required R packages
 
-data.table, dplyr, stringr, tidyr, haven, readxl, nanoparquet, clock, collapse, zoo, lubridate, ggplot2, stargazer, tidysdm, gt, boot, sandwich, lmtest, gridExtra, patchwork, psych
+data.table, dplyr, stringr, tidyr, haven, readxl, arrow, clock, collapse, zoo, lubridate, ggplot2, stargazer, tidysdm, gt, boot, sandwich, lmtest, gridExtra, patchwork, psych
 
 ## Contract and unit tests
 

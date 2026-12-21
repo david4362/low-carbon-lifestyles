@@ -24,7 +24,7 @@ source(file.path(.pf_r_dir, "01_run_logging.R"), local = TRUE, keep.source = TRU
 with_run_log(.pf_log_connection, {
   log_run_header("tools/preflight_check.R", .pf_root, .pf_output)
   log_package_versions(c("data.table", "dplyr", "tidyr", "haven", "readxl", "sandwich",
-                         "lmtest", "zoo", "lubridate", "collapse", "nanoparquet"))
+                         "lmtest", "zoo", "lubridate", "collapse", "arrow"))
   cat("Preflight log:", file.path(.pf_output, "preflight.log"), "\n")
   cat("\n=============================================================\n")
   cat("TRE PRE-FLIGHT CHECK\n")
@@ -45,11 +45,13 @@ with_run_log(.pf_log_connection, {
     .pf_src("02_utils.R")
     .pf_mode      = getOption("lowcarbon.data_mode", "auto")
     .pf_cache_dir = file.path(.pf_root, "cache")
-    .pf_use_cache = .pf_mode == "tre" || (.pf_mode == "auto" && dir.exists(TRE_ROOT))
-    if (.pf_use_cache && all(file.exists(file.path(.pf_cache_dir, CACHE_FILES)))) {
+    .pf_use_tre   = .pf_mode == "tre" || (.pf_mode == "auto" && dir.exists(TRE_ROOT))
+    if (.pf_use_tre && all(file.exists(file.path(.pf_cache_dir, CACHE_FILES)))) {
       .pf_src("11_read_cache.R")
-    } else {
+    } else if (.pf_use_tre) {
       .pf_src("10_load_data.R")
+    } else {
+      .pf_src("12_load_mock.R")
     }
   } else {
     cat("\n[1/3] Data objects already in memory; skipping re-load.\n")
@@ -181,5 +183,5 @@ with_run_log(.pf_log_connection, {
 
   suppressWarnings(rm(.pf_root, .pf_r_dir, .pf_output, .pf_log_connection, .pf_src,
                       .pf_real, .pf_required, .pf_problems, .pf_columns, .pf_missing,
-                      .pf_date, .pf_scb_years, .pf_need_cols, .pf_has, .pf_mode, .pf_cache_dir, .pf_use_cache))
+                      .pf_date, .pf_scb_years, .pf_need_cols, .pf_has, .pf_mode, .pf_cache_dir, .pf_use_tre))
 })

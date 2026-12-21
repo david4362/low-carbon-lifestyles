@@ -7,7 +7,7 @@ Run the analysis in the TRE with the self-contained loader `R/10_load_data.R`. T
 1. Copy the whole project folder into a new TRE working directory (`R/`, `tools/`, and the lookup CSVs at the project root). No separate TRE code directory is needed.
 2. Preserve the previous real-data export in a separate directory. Do not overwrite it, because it is needed to compare old and new values.
 3. Confirm the raw source files under `/safe/data/studie_konsumtion_och_attityder/data_raw`, their versions, and the `nr-of-bank-accounts` field. The main transaction file is `konsumtionskollen/full_data_prerecats_postt_260121.dta`, and Step 87 reads `konsumtionskollen/full_data_norecats_filters_260121.dta`.
-4. Use a fresh R session in the project root. Check that the packages listed in `R/master_analysis.R`, including `data.table` and `nanoparquet`, are available in the TRE.
+4. Use a fresh R session in the project root. Check that the packages listed in `R/master_analysis.R`, including `data.table` and `arrow`, are available in the TRE.
 
 Preflight writes the processed-data cache after loading, and `R/master_analysis.R` then reads that cache via `R/11_read_cache.R` instead of rereading the raw files.
 
@@ -32,7 +32,7 @@ Proceed only if the preflight says `GO` and the raw files or existing cache come
 source("R/master_analysis.R", keep.source = TRUE)
 ```
 
-TRE mode uses the processed-data cache when complete. On a cache miss, `R/10_load_data.R` stops if a required raw file is unavailable and never falls back to local mock data. The account-coverage step also stops when a requested model fails or lacks a coefficient. The benchmark bootstrap (`R/56_benchmark_bootstrap.R`) runs as part of the master script and uses 2,000 resamples.
+TRE mode uses the processed-data cache when complete. On a cache miss, `R/10_load_data.R` reads the raw TRE files and stops if a required raw file is unavailable. Local mock data are loaded only by the separate `R/12_load_mock.R`, which TRE mode never runs. The account-coverage step also stops when a requested model fails or lacks a coefficient. The benchmark bootstrap (`R/56_benchmark_bootstrap.R`) runs as part of the master script and uses 2,000 resamples.
 
 The main loader reads `full_data_prerecats_postt_260121.dta`. `R/87_recategorized_robustness.R` reads `full_data_norecats_filters_260121.dta` or its separate cache, and applies the same aviation emission-intensity override (`AVIATION_CO2E_PER_SEK`) and annual person-category P99 caps as the main analysis.
 

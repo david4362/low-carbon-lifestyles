@@ -143,9 +143,12 @@ local({
     all(file.copy(file.path(project, c("broad-category.csv", "broad-category-kr.csv")), fixture))
   )
   writeLines("invisible(NULL)", file.path(fixture, "R", "02_utils.R"))
-  writeLines(c("cat('Fixture loader output\\n')", "message('Fixture loader message')",
-               "warning('Fixture loader warning')", "stop('Fixture loader failure')"),
-             file.path(fixture, "R", "10_load_data.R"))
+  # The same failing fixture replaces the TRE loader and the mock loader.
+  for (loader in c("10_load_data.R", "12_load_mock.R")) {
+    writeLines(c("cat('Fixture loader output\\n')", "message('Fixture loader message')",
+                 "warning('Fixture loader warning')", "stop('Fixture loader failure')"),
+               file.path(fixture, "R", loader))
+  }
   master_path = file.path(fixture, "R", "master_analysis.R")
   master = readLines(master_path, warn = FALSE)
   package_start = grep("required_packages = c\\(", master)
@@ -178,7 +181,8 @@ local({
             !any(grepl("unrelated.csv", lines, fixed = TRUE)),
             any(grepl("RUN: FAILED", lines, fixed = TRUE)),
             !any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
-            !any(grepl("START: 11_read_cache.R", lines, fixed = TRUE)))
+            !any(grepl("START: 11_read_cache.R", lines, fixed = TRUE)),
+            !any(grepl("START: 12_load_mock.R", lines, fixed = TRUE)))
 
   write_master("required_packages = character()")
   before = list.dirs("output", recursive = FALSE, full.names = TRUE)
@@ -190,13 +194,14 @@ local({
             identical(readLines(file.path("output", "no filtering", "sentinel.txt")), "preserve"))
   for (d in dirs) {
     lines = readLines(file.path(d, "run.log"), warn = FALSE)
-    stopifnot(any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
+    stopifnot(any(grepl("START: 12_load_mock.R", lines, fixed = TRUE)),
+              !any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
               any(grepl("Fixture loader output", lines, fixed = TRUE)),
               any(grepl("MESSAGE: Fixture loader message", lines, fixed = TRUE)),
               any(grepl("WARNING: Fixture loader warning", lines, fixed = TRUE)),
-              any(grepl("10_load_data.R:3", grep("WARNING LOCATION:", lines, value = TRUE), fixed = TRUE)),
+              any(grepl("12_load_mock.R:3", grep("WARNING LOCATION:", lines, value = TRUE), fixed = TRUE)),
               any(grepl("ERROR: Fixture loader failure", lines, fixed = TRUE)),
-              any(grepl("10_load_data.R:4]", lines, fixed = TRUE)),
+              any(grepl("12_load_mock.R:4]", lines, fixed = TRUE)),
               any(grepl("RUN: FAILED", lines, fixed = TRUE)),
               !any(grepl("RUN: COMPLETED", lines, fixed = TRUE)))
   }
@@ -235,15 +240,26 @@ local({
   stopifnot(any(grepl("PRE-FLIGHT: NO-GO", lines, fixed = TRUE)),
             any(grepl("RUN: COMPLETED", lines, fixed = TRUE)))
 
+  # A cold TRE-mode run calls `10_load_data.R`, never the mock loader.
+  before = list.dirs("output", recursive = FALSE, full.names = TRUE)
+  result = run_r('options(lowcarbon.data_mode = "tre", lowcarbon.sync_results = FALSE); source("R/master_analysis.R", keep.source = TRUE)')
+  dirs = new_directories(before)
+  stopifnot(!is.null(attr(result, "status")), length(dirs) == 1L)
+  lines = readLines(file.path(dirs, "run.log"), warn = FALSE)
+  stopifnot(any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
+            any(grepl("10_load_data.R:4]", lines, fixed = TRUE)),
+            !any(grepl("START: 11_read_cache.R", lines, fixed = TRUE)),
+            !any(grepl("START: 12_load_mock.R", lines, fixed = TRUE)))
+
   # Warm sibling `cache/` bypasses `10_load_data.R` and reaches filtering.
   dir.create(file.path(fixture, "cache"), recursive = TRUE)
-  nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "transactions.parquet"))
-  nanoparquet::write_parquet(data.frame(aid = "fixture", randomsample = 1), file.path(fixture, "cache", "users.parquet"))
-  nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "survey.parquet"))
-  nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "monthly_incomes.parquet"))
-  nanoparquet::write_parquet(data.frame(aid = "fixture", year = 2023L, annual_income = 300000),
+  arrow::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "transactions.parquet"))
+  arrow::write_parquet(data.frame(aid = "fixture", randomsample = 1), file.path(fixture, "cache", "users.parquet"))
+  arrow::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "survey.parquet"))
+  arrow::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "monthly_incomes.parquet"))
+  arrow::write_parquet(data.frame(aid = "fixture", year = 2023L, annual_income = 300000),
                              file.path(fixture, "cache", "scb_incomes.parquet"))
-  nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "sampling_frame.parquet"))
+  arrow::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "sampling_frame.parquet"))
   writeLines('stop("fixture reached filtering")', file.path(fixture, "R", "20_filter_data.R"))
   warm_commands = c(
     'options(lowcarbon.data_mode = "tre", lowcarbon.sync_results = FALSE); source("R/master_analysis.R", keep.source = TRUE)',
@@ -263,14 +279,15 @@ local({
               !any(grepl("Fixture loader failure", lines, fixed = TRUE)))
   }
 
-  # Mock mode ignores the sibling `cache/` and calls `10_load_data.R`.
+  # Mock mode ignores the sibling `cache/` and calls `12_load_mock.R`.
   before = list.dirs("output", recursive = FALSE, full.names = TRUE)
   result = run_r('options(lowcarbon.data_mode = "mock", lowcarbon.sync_results = FALSE); source("R/master_analysis.R", keep.source = TRUE)')
   dirs = new_directories(before)
   stopifnot(!is.null(attr(result, "status")), length(dirs) == 1L)
   lines = readLines(file.path(dirs, "run.log"), warn = FALSE)
-  stopifnot(any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
+  stopifnot(any(grepl("START: 12_load_mock.R", lines, fixed = TRUE)),
             any(grepl("ERROR: Fixture loader failure", lines, fixed = TRUE)),
+            !any(grepl("START: 10_load_data.R", lines, fixed = TRUE)),
             !any(grepl("START: 11_read_cache.R", lines, fixed = TRUE)))
 })
 

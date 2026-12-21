@@ -11,17 +11,16 @@ if (is.na(.loader_dir) || !nzchar(.loader_dir)) {
 .cache_dir   = file.path(.project_dir, "cache")
 
 message("Reading parquet cache: ", .cache_dir)
-transactions    = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "transactions.parquet")))
-users           = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "users.parquet")))
-survey          = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "survey.parquet")))
-monthly_incomes = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "monthly_incomes.parquet")))
-scb_incomes     = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "scb_incomes.parquet")))
-sampling_frame  = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "sampling_frame.parquet")))
+transactions    = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "transactions.parquet")))
+users           = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "users.parquet")))
+survey          = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "survey.parquet")))
+monthly_incomes = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "monthly_incomes.parquet")))
+scb_incomes     = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "scb_incomes.parquet")))
+sampling_frame  = as.data.frame(arrow::read_parquet(file.path(.cache_dir, "sampling_frame.parquet")))
 
 broad_cat    = read.csv(file.path(.project_dir, "broad-category.csv"),    stringsAsFactors = FALSE)
 broad_cat_kr = read.csv(file.path(.project_dir, "broad-category-kr.csv"), stringsAsFactors = FALSE)
 
 data_dir = file.path(TRE_ROOT, "data_raw")
 scb_dir  = file.path(data_dir, "register_data", "scb", "Forskningsstudie om konsumtion och attityder")
-using_mock_data = FALSE
 USING_REAL_DATA = TRUE

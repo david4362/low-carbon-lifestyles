@@ -20,7 +20,7 @@ LISA_INCOME_YEARS = 2018:2023
 # Canonical aviation emission intensity (kg CO2e per SEK): 0.08 kg CO2/pkm
 # combustion with a 1.5 non-CO2 uplift and 20% upstream emissions, divided by
 # an average ticket price of 0.82 SEK/pkm (~0.166 kg CO2e/SEK). Consumed by
-# `10_load_data.R` and `87_recategorized_robustness.R`.
+# `10_load_data.R`, `12_load_mock.R`, and `87_recategorized_robustness.R`.
 AVIATION_CO2E_PER_SEK = (0.08 * 1.5 + 0.08 * 0.20) / 0.82
 
 # Exclude income, deposit, savings, and transfer categories when computing

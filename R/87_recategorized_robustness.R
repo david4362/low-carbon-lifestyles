@@ -27,7 +27,7 @@ local({
 
   if (file.exists(recat_cache)) {
     message("Reading non-recategorized transaction cache: ", recat_cache)
-    tr = as.data.frame(nanoparquet::read_parquet(recat_cache))
+    tr = as.data.frame(arrow::read_parquet(recat_cache))
   } else {
     message("Loading non-recategorized transactions: ", recat_file)
     tr = haven::read_dta(recat_file) |> tibble::as_tibble(.name_repair = "universal")
@@ -37,7 +37,7 @@ local({
     aviation_idx = !is.na(tr$aviation.kr)
     tr$aviation.co2e[aviation_idx] <- tr$aviation.kr[aviation_idx] * AVIATION_CO2E_PER_SEK
     dir.create(dirname(recat_cache), recursive = TRUE, showWarnings = FALSE)
-    nanoparquet::write_parquet(tr, recat_cache)
+    arrow::write_parquet(tr, recat_cache)
     message("Saved non-recategorized transaction cache: ", recat_cache)
   }
 

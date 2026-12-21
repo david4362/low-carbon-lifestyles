@@ -4,7 +4,7 @@ Files in this directory are **not** part of the manuscript analysis pipeline (`R
 
 | Path | Purpose |
 |---|---|
-| `generate_synthetic_data.R` | Generates a synthetic `default_filter.RData` for local technical testing without TRE microdata |
+| `generate_synthetic_data.R` | Generates a synthetic `default_filter.RData` for local technical testing without TRE microdata (loaded by `R/12_load_mock.R` in mock mode) |
 | `preflight_check.R` | Pre-run TRE check verifying raw files, parquet cache, required columns, and `sampling_frame` before running `R/master_analysis.R` |
 | `compare_review_exports.R` | Compares aggregate CSV exports between two timestamped output directories |
 | `tests/` | Contract and unit tests (`test_*.R`) for the loader, logging, reselection, waterfall calculations, residual alignment, reviewer audit, and export comparator |

@@ -1,5 +1,5 @@
-# Test `R/10_load_data.R`, `R/11_read_cache.R`, `tools/preflight_check.R`,
-# `R/20_filter_data.R`, `R/87_recategorized_robustness.R`, and
+# Test `R/10_load_data.R`, `R/11_read_cache.R`, `R/12_load_mock.R`,
+# `tools/preflight_check.R`, `R/20_filter_data.R`, `R/87_recategorized_robustness.R`, and
 # `R/88_green_sample.R` using small synthetic files in a temporary directory.
 
 local({
@@ -14,7 +14,7 @@ local({
   on.exit({ setwd(old_wd); unlink(sandbox, recursive = TRUE) }, add = TRUE)
 
   r_scripts = c("00_constants.R", "01_run_logging.R", "02_utils.R",
-                "10_load_data.R", "11_read_cache.R", "20_filter_data.R",
+                "10_load_data.R", "11_read_cache.R", "12_load_mock.R", "20_filter_data.R",
                 "87_recategorized_robustness.R")
   lookups = c("broad-category.csv", "broad-category-kr.csv")
   dir.create(file.path(sandbox, "R"))
@@ -47,7 +47,7 @@ local({
   tx$uncategorizedco2e_pr2 = 1
   tx$transfer_to_creditcardkr_pr2 = 0
   tx$transfer_to_creditcardco2e_pr2 = 0
-  tx$da_creditkr_pr2 = 1000
+  tx$da_credit_kr = 1000
   write_dta(tx, file.path(konsumtion, "full_data_prerecats_postt_260121.dta"))
 
   app = data.frame(
@@ -163,7 +163,7 @@ local({
               isTRUE(all.equal(normalize_dates(cached[[name]]), normalize_dates(real[[name]]),
                                check.attributes = FALSE)))
   }
-  stopifnot(isTRUE(cached$USING_REAL_DATA), !cached$using_mock_data,
+  stopifnot(isTRUE(cached$USING_REAL_DATA),
             inherits(cached$transactions$date, "Date"),
             inherits(cached$users$`user-created`, "Date"),
             inherits(cached$monthly_incomes$date, "Date"))
@@ -183,7 +183,7 @@ local({
   invisible(capture.output(source("R/10_load_data.R", local = reload_env, keep.source = TRUE)))
   stopifnot(all(file.exists(file.path(cache, cache_files))))
 
-  stopifnot(isTRUE(real$USING_REAL_DATA), !real$using_mock_data,
+  stopifnot(isTRUE(real$USING_REAL_DATA),
             is.data.frame(real$transactions), !is.data.table(real$transactions),
             all(c("aviation.kr", "aviation.co2e", "da_credit_.kr") %in% names(real$transactions)),
             !"da_credit.kr" %in% names(real$transactions),
@@ -352,7 +352,8 @@ local({
             abs(bin_out$z_0_to_1       - 0.25) < 1e-12,
             abs(bin_out$z_ge_1         - 0.25) < 1e-12)
 
-  # Verify that explicit mock mode ignores TRE files and never writes `cache/`.
+  # Verify that `12_load_mock.R` loads the synthetic file named by
+  # `MOCK_DATA_FILE`, applies the aviation override, and never writes `cache/`.
   mock_data = new.env(parent = emptyenv())
   mock_data$transactions    = data.frame(aid = "M", date = as.Date("2018-01-01"),
                                          aviation.kr = 10, aviation.co2e = 999)
@@ -364,18 +365,19 @@ local({
   save(list = ls(mock_data), file = "mock.RData", envir = mock_data)
   file.copy("mock.RData", "default_filter.RData")
   Sys.setenv(MOCK_DATA_FILE = file.path(sandbox, "mock.RData"))
-  options(lowcarbon.data_mode = "mock")
   unlink(cache, recursive = TRUE)
   mock = new.env(parent = globalenv())
   invisible(capture.output(source("R/00_constants.R", local = mock, keep.source = TRUE)))
-  invisible(capture.output(source("R/10_load_data.R", local = mock, keep.source = TRUE)))
-  stopifnot(!mock$USING_REAL_DATA, mock$using_mock_data, !dir.exists(cache),
-            mock$transactions$aviation.co2e == 10 * (0.08 * 1.5 + 0.08 * 0.20) / 0.82)
+  invisible(capture.output(source("R/12_load_mock.R", local = mock, keep.source = TRUE)))
+  stopifnot(!mock$USING_REAL_DATA, !dir.exists(cache),
+            identical(mock$.mock_file, file.path(sandbox, "mock.RData")),
+            mock$transactions$aviation.co2e == 10 * (0.08 * 1.5 + 0.08 * 0.20) / 0.82,
+            "aviation.kr" %in% mock$broad_cat_kr$category)
 
-  # Verify that TRE and auto modes stop with an error instead of switching to
-  # mock data when a raw TRE file is missing.
+  # Verify that `10_load_data.R` stops with an error when a raw TRE file is
+  # missing and never loads the synthetic file, whatever the data mode is.
   unlink(file.path(konsumtion, "full_data_prerecats_postt_260121.dta"))
-  for (mode in c("tre", "auto")) {
+  for (mode in c("tre", "auto", "mock")) {
     options(lowcarbon.data_mode = mode)
     failed = new.env(parent = globalenv())
     invisible(capture.output(source("R/00_constants.R", local = failed, keep.source = TRUE)))
@@ -384,27 +386,47 @@ local({
               !exists("transactions", envir = failed, inherits = FALSE))
   }
 
-  # Verify that auto mode falls back to local mock data when TRE_ROOT does not exist.
+  # Verify that preflight sources `12_load_mock.R` in explicit mock mode, and
+  # in auto mode when TRE_ROOT does not exist.
+  run_preflight = function(mode) {
+    suppressWarnings(system2(
+      file.path(R.home("bin"), "Rscript"),
+      c("-e", shQuote(paste0('options(lowcarbon.data_mode = "', mode, '"); ',
+                             'source("tools/preflight_check.R", keep.source = TRUE); ',
+                             "stopifnot(!USING_REAL_DATA)"))),
+      stdout = TRUE, stderr = TRUE
+    ))
+  }
+  mock_pf = run_preflight("mock")
   constants_absent = sub(encodeString(tre_root, quote = '"'),
                          encodeString(file.path(sandbox, "absent"), quote = '"'),
                          constants, fixed = TRUE)
   writeLines(constants_absent, "R/00_constants.R")
   Sys.unsetenv("MOCK_DATA_FILE")
-  options(lowcarbon.data_mode = "auto")
   fallback = new.env(parent = globalenv())
   invisible(capture.output(source("R/00_constants.R", local = fallback, keep.source = TRUE)))
-  invisible(capture.output(source("R/10_load_data.R", local = fallback, keep.source = TRUE)))
-  stopifnot(!fallback$USING_REAL_DATA, fallback$using_mock_data, !dir.exists(cache),
+  invisible(capture.output(source("R/12_load_mock.R", local = fallback, keep.source = TRUE)))
+  stopifnot(!fallback$USING_REAL_DATA, !dir.exists(cache),
             identical(fallback$.mock_file, file.path(sandbox, "default_filter.RData")))
 
   # Verify that `R/default_filter.RData` takes precedence over a root copy and
+  auto_pf = run_preflight("auto")
+  for (pf in list(mock_pf, auto_pf)) {
+    stopifnot(is.null(attr(pf, "status")),
+              any(grepl("Using local data file:", pf, fixed = TRUE)),
+              any(grepl("Local mock data was used", pf, fixed = TRUE)),
+              any(grepl("PRE-FLIGHT: NO-GO", pf, fixed = TRUE)))
+  }
+
+  # Verify that `12_load_mock.R` finds `default_filter.RData` in the project
+  # root when `MOCK_DATA_FILE` is unset.
   # sourcing from `R/` still finds lookup tables at the project root.
   stopifnot(file.copy("mock.RData", "R/default_filter.RData"))
   setwd("R")
   fallback_r = new.env(parent = globalenv())
   invisible(capture.output(source("00_constants.R", local = fallback_r, keep.source = FALSE)))
-  invisible(capture.output(source("10_load_data.R", local = fallback_r, keep.source = FALSE)))
-  stopifnot(!fallback_r$USING_REAL_DATA, fallback_r$using_mock_data,
+  invisible(capture.output(source("12_load_mock.R", local = fallback_r, keep.source = FALSE)))
+  stopifnot(!fallback_r$USING_REAL_DATA,
             identical(fallback_r$.mock_file, file.path(sandbox, "R", "default_filter.RData")),
             "aviation.kr" %in% fallback_r$broad_cat_kr$category)
   setwd(sandbox)

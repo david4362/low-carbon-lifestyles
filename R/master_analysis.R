@@ -41,13 +41,13 @@ with_run_log(.run_log_connection, {
     "data.table", "dplyr", "stringr", "tidyr", "haven", "readxl",
     "clock", "collapse", "zoo", "lubridate", "ggplot2",
     "stargazer", "tidysdm", "gt", "boot", "sandwich", "lmtest",
-    "gridExtra", "patchwork", "psych", "nanoparquet"
+    "gridExtra", "patchwork", "psych", "arrow"
   )
   missing = required_packages[!vapply(required_packages, requireNamespace,
                                       quietly = TRUE, FUN.VALUE = logical(1))]
   log_package_versions(required_packages)
   if (length(missing) > 0) stop("Missing packages: ", paste(missing, collapse = ", "))
-  invisible(lapply(setdiff(required_packages, "nanoparquet"), function(p) {
+  invisible(lapply(setdiff(required_packages, "arrow"), function(p) {
     suppressPackageStartupMessages(suppressWarnings(library(p, character.only = TRUE)))
   }))
   log_run_step(.run_log_connection, "END", "Package setup")
@@ -63,7 +63,6 @@ with_run_log(.run_log_connection, {
   if (!ANALYSIS_DATA_MODE %in% c("auto", "mock", "tre")) {
     stop("lowcarbon.data_mode must be 'auto', 'mock', or 'tre'.")
   }
-  if (ANALYSIS_DATA_MODE == "tre") Sys.unsetenv("MOCK_DATA_FILE")
   cat("Data mode:", ANALYSIS_DATA_MODE, "\n\n")
 
   # -------------------------------------------------------------------------
@@ -75,14 +74,20 @@ with_run_log(.run_log_connection, {
   # -------------------------------------------------------------------------
   # Phase 1: Data loading, sample filtering, and variable construction (10-35)
   # -------------------------------------------------------------------------
-  use_tre_cache = ANALYSIS_DATA_MODE == "tre" ||
+  # The study data come from the parquet cache when it is complete and from the
+  # raw TRE files otherwise. Outside the TRE, a local synthetic file replaces
+  # them so that the pipeline code can be tested.
+  use_tre_data = ANALYSIS_DATA_MODE == "tre" ||
     (ANALYSIS_DATA_MODE == "auto" && dir.exists(TRE_ROOT))
-  if (use_tre_cache && all(file.exists(file.path(CACHE_DIR, CACHE_FILES)))) {
+  if (use_tre_data && all(file.exists(file.path(CACHE_DIR, CACHE_FILES)))) {
     cat("--- [11] Reading parquet cache ---\n")
     run_step("11_read_cache.R")
-  } else {
+  } else if (use_tre_data) {
     cat("--- [10] Loading data ---\n")
     run_step("10_load_data.R")
+  } else {
+    cat("--- [12] Loading synthetic mock data ---\n")
+    run_step("12_load_mock.R")
   }
   output = RUN_OUTPUT_DIR
   cat("Loaded data source:", if (USING_REAL_DATA) "TRE" else "mock", "\n")
