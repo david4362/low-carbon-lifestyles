@@ -38,7 +38,7 @@ local({
   for (d in c(income_dir, survey_dir, misc_dir, scb_dir)) dir.create(d, recursive = TRUE)
 
   dates = seq(as.Date("2018-01-15"), by = "month", length.out = 14)
-  tx = expand.grid(aid = c("A", "B"), date = dates, stringsAsFactors = FALSE)
+  tx = expand.grid(aid = c("A", "B", "D"), date = dates, stringsAsFactors = FALSE)
   tx$aviationkr_pr2 = 10
   tx$aviationco2e_pr2 = 999
   tx$grocerieskr_pr2 = 100
@@ -51,38 +51,46 @@ local({
   write_dta(tx, file.path(konsumtion, "full_data_prerecats_postt_260121.dta"))
 
   app = data.frame(
-    aid = c("A", "A", "A", "B", "C"),
-    date = as.Date(c("2019-01-01", "2020-01-01", NA, "2020-01-01", "2020-01-01")),
-    `user-created` = as.Date(c("2022-01-01", "2022-01-01", "2022-01-01", "2022-01-01", "2022-01-01")),
-    `nr-of-bank-accounts` = c(1, 2, 99, 1, 1),
-    `profile:hometype` = c("Villa", "Radhus", "Lägenhet", "Lägenhet", "Villa"),
-    `profile:kommun` = c("Göteborg", "Göteborg", "Stockholm", "Malmö", "Uppsala"),
-    `profile:ncars` = c(1, 0, 1, 1, 0),
+    aid = c("A", "A", "A", "B", "C", "D"),
+    date = as.Date(c("2019-01-01", "2020-01-01", NA, "2020-01-01", "2020-01-01", "2020-01-01")),
+    `user-created` = as.Date(rep("2022-01-01", 6)),
+    `nr-of-bank-accounts` = c(1, 2, 99, 1, 1, 1),
+    `profile:hometype` = c("Villa", "Radhus", "Lägenhet", "Lägenhet", "Villa", "Lägenhet"),
+    `profile:kommun` = c("Göteborg", "Göteborg", "Stockholm", "Malmö", "Uppsala", "Malmö"),
+    `profile:ncars` = c(1, 0, 1, 1, 0, 1),
     `profile:field_profile_household_adults` = 1, `profile:field_profile_household_children` = 0,
-    `profile:field_food_diet` = c("mixed", "vegetarian", "mixed", "mixed", "mixed"), check.names = FALSE
+    `profile:field_food_diet` = c("mixed", "vegetarian", "mixed", "mixed", "mixed", "mixed"), check.names = FALSE
   )
   fwrite(app, file.path(konsumtion, "kk-handels-data-dynamic-2024-09-16.csv"))
 
   # Write synthetic survey as CSV; the temporary copy of `10_load_data.R` reads
   # it with `fread`. Include an unsubmitted NA row for `A` to verify that
   # incomplete rows never overwrite submitted ones.
-  survey = data.frame(ef_id = c("A", "A", "A", "B"),
-                      submitdate = c("2024-01-01", "2024-02-01", NA_character_, "2024-01-01"),
-                      array3_8 = c(1, 2, NA, 3), array3_9 = c(1, 2, NA, 3), array3_11 = c(1, 2, NA, 3))
+  survey = data.frame(ef_id = c("A", "A", "A", "B", "D"),
+                      submitdate = c("2024-01-01", "2024-02-01", NA_character_, "2024-01-01", "2024-01-01"),
+                      array3_8 = c(1, 2, NA, 3, 2), array3_9 = c(1, 2, NA, 3, 2), array3_11 = c(1, 2, NA, 3, 2))
   fwrite(survey, file.path(survey_dir, "1648_Svalna_Data.xlsx"))
-  frame = data.frame(efid = c("A", "A", "B", "C", "FRAME"), order = c(1, 2, 1, 1, 1),
-                     age = c(40, 90, 50, 60, 30), gender = c("K", "M", "Man", "Kvinna", "M"),
-                     randomsample = c(1, 0, 1, 0, 1), postort = "Göteborg")
+  frame = data.frame(efid = c("A", "A", "B", "C", "D", "FRAME"), order = c(1, 2, 1, 1, 1, 1),
+                     age = c(40, 90, 50, 60, 35, 30), gender = c("K", "M", "Man", "Kvinna", "Man", "M"),
+                     randomsample = c(1, 0, 1, 0, 1, 1), postort = "Göteborg")
   write_dta(frame, file.path(misc_dir, "efid_demographics.dta"))
 
-  fwrite(data.frame(LopNr = 1:2, aid = c("A", "B")), file.path(scb_dir, "JE_Lev_KopplingLopNr.txt"), sep = "\t")
-  fwrite(data.frame(LopNr = 1:2, DeSO = c("D1", "D2")), file.path(scb_dir, "JE_Lev_Valdelt_EU_2024.txt"), sep = "\t")
+  fwrite(data.frame(LopNr = 1:3, aid = c("A", "B", "D")), file.path(scb_dir, "JE_Lev_KopplingLopNr.txt"), sep = "\t")
+  fwrite(data.frame(LopNr = 1:3, DeSO = c("D1", "D2", "D2")), file.path(scb_dir, "JE_Lev_Valdelt_EU_2024.txt"), sep = "\t")
   fwrite(data.frame(deso = c("D1", "D2"), density = c(100, 200)), file.path(scb_dir, "deso_2018_density.csv"))
-  fwrite(data.frame(LopNr = 1:2, Sun2020Niva = c(400, 500)), file.path(scb_dir, "JE_Lev_LISA_2024.txt"), sep = "\t")
-  daily = data.frame(aid = c("A", "A", "A", "B"),
-                     date = as.Date(c("2018-01-05", "2018-01-20", "2018-02-05", "2018-01-05")),
-                     category = c("income_salary", "income_salary", "income_salary", "income_other"),
-                     income = c(10, 20, 40, 50))
+  fwrite(data.frame(LopNr = 1:3, Sun2020Niva = c(400, 500, 500)), file.path(scb_dir, "JE_Lev_LISA_2024.txt"), sep = "\t")
+  # Write annual LISA files (2018-2023) with DispInk04 in 100-SEK units.
+  # Participant A has SCB income every year; B lacks SCB income (uses KK bank
+  # fallback); D lacks both SCB and bank income (excluded by valid_aids_income).
+  for (yr in 2018:2023) {
+    disp_a = if (yr == 2018) 3000 else 3600
+    fwrite(data.frame(LopNr = 1:3, DispInk04 = c(disp_a, NA_real_, NA_real_)),
+           file.path(scb_dir, paste0("JE_Lev_LISA_", yr, ".txt")), sep = "\t")
+  }
+  daily = data.frame(aid = c("A", "A", "A", "B", "B"),
+                     date = as.Date(c("2018-01-05", "2018-01-20", "2018-02-05", "2018-01-05", "2018-02-05")),
+                     category = c("income_salary", "income_salary", "income_salary", "income_other", "income_other"),
+                     income = c(10, 20, 40, 50, 50))
   fwrite(daily, file.path(income_dir, "kk-handels-income-data-2025-01-10.csv"))
 
   # Point the sandboxed `00_constants.R` to the temporary TRE root and switch
@@ -109,7 +117,7 @@ local({
     stopifnot(is.null(attr(result, "status")), any(grepl("OK real TRE data were loaded", result, fixed = TRUE)))
   }
   cache_files = c("transactions.parquet", "users.parquet", "survey.parquet",
-                  "monthly_incomes.parquet", "sampling_frame.parquet")
+                  "monthly_incomes.parquet", "scb_incomes.parquet", "sampling_frame.parquet")
   stopifnot(all(file.exists(file.path(cache, cache_files))),
             length(list.files(cache)) == length(cache_files))
 
@@ -147,7 +155,8 @@ local({
     for (j in seq_along(df)) if (inherits(df[[j]], "Date")) df[[j]] = as.Date(df[[j]])
     df
   }
-  for (name in c("transactions", "users", "survey", "monthly_incomes", "sampling_frame", "broad_cat", "broad_cat_kr")) {
+  for (name in c("transactions", "users", "survey", "monthly_incomes", "scb_incomes",
+                 "sampling_frame", "broad_cat", "broad_cat_kr")) {
     stopifnot(is.data.frame(cached[[name]]), !is.data.table(cached[[name]]),
               identical(names(cached[[name]]), names(real[[name]])),
               nrow(cached[[name]]) == nrow(real[[name]]),
@@ -195,17 +204,55 @@ local({
             "FRAME" %in% real$sampling_frame$aid,
             real$monthly_incomes$income[real$monthly_incomes$aid == "A" &
               real$monthly_incomes$date == as.Date("2018-01-01")] == 30,
+            real$scb_incomes$annual_income[real$scb_incomes$aid == "A" &
+              real$scb_incomes$year == 2018L] == 300000,
+            real$scb_incomes$annual_income[real$scb_incomes$aid == "A" &
+              real$scb_incomes$year == 2023L] == 360000,
+            !"B" %in% real$scb_incomes$aid,
             "aviation.co2e" %in% real$broad_cat$category,
             "aviation.kr" %in% real$broad_cat_kr$category)
 
-  # Verify that `20_filter_data.R` runs identically on fresh and cached tables.
+  # Verify window-weighted SCB income matching (exact cross-year weighting,
+  # 2024 carry-forward to 2023, KK bank fallback, missing exclusion) and linear
+  # control construction without a missing-income dummy.
+  w_exact = data.frame(aid = "A", date = seq(as.Date("2018-07-01"), by = "month", length.out = 12))
+  w_mixed = data.frame(aid = "A", date = seq(as.Date("2023-07-01"), by = "month", length.out = 12))
+  w_carry = data.frame(aid = "A", date = seq(as.Date("2024-01-01"), by = "month", length.out = 12))
+  w_fall  = data.frame(aid = c("B", "D"), date = as.Date("2018-02-01"))
+  inc_exact = real$compute_window_income(real$scb_incomes, real$monthly_incomes, w_exact, "A")
+  inc_mixed = real$compute_window_income(real$scb_incomes, real$monthly_incomes, w_mixed, "A")
+  inc_carry = real$compute_window_income(real$scb_incomes, real$monthly_incomes, w_carry, "A")
+  inc_fall  = real$compute_window_income(real$scb_incomes, real$monthly_incomes, w_fall,  c("B", "D"))
+  stopifnot(abs(inc_exact$monthly_income - 27500) < 1e-9,
+            inc_exact$income_source == "scb_window_match",
+            abs(inc_mixed$monthly_income - 30000) < 1e-9,
+            inc_mixed$income_source == "scb_partial_carryforward",
+            abs(inc_carry$monthly_income - 30000) < 1e-9,
+            inc_carry$income_source == "scb_carryforward_only",
+            abs(inc_fall$monthly_income[inc_fall$aid == "B"] - 50) < 1e-9,
+            inc_fall$income_source[inc_fall$aid == "B"] == "kk_fallback",
+            is.na(inc_fall$monthly_income[inc_fall$aid == "D"]),
+            inc_fall$income_source[inc_fall$aid == "D"] == "missing")
+
+  # Verify that `20_filter_data.R` keeps SCB (`A`) and KK-fallback (`B`)
+  # participants, excludes missing-income participant (`D`), and runs
+  # identically on fresh and cached tables.
   real$output = file.path(sandbox, "output", "test-analysis")
   invisible(capture.output(source("R/20_filter_data.R", local = real)))
   stopifnot(dir.exists(real$output),
             setequal(real$selected_aids, c("A", "B")),
+            "D" %in% real$filtered$valid_aids_income,
             !"da_credit_.kr" %in% real$monthly_spending$category,
             !anyNA(real$monthly_spending$broad_category),
             !anyNA(real$monthly_emissions$broad_category))
+
+  ctrl_check = real$build_control_data(
+    real$users, real$scb_incomes, real$monthly_incomes, real$selected_months, real$selected_aids
+  )
+  stopifnot("income_centered" %in% names(ctrl_check),
+            !"income_missing" %in% names(ctrl_check),
+            !anyNA(ctrl_check$income_centered),
+            abs(mean(ctrl_check$income_centered)) < 1e-9)
 
   cached$output = file.path(sandbox, "output", "test-analysis-cached")
   invisible(capture.output(source("R/20_filter_data.R", local = cached)))
@@ -312,6 +359,7 @@ local({
   mock_data$users           = data.frame(aid = "M")
   mock_data$survey          = data.frame(aid = "M")
   mock_data$monthly_incomes = data.frame(aid = "M")
+  mock_data$scb_incomes     = data.frame(aid = "M", year = 2023L, annual_income = 300000)
   mock_data$sampling_frame  = data.frame(aid = "M")
   save(list = ls(mock_data), file = "mock.RData", envir = mock_data)
   file.copy("mock.RData", "default_filter.RData")

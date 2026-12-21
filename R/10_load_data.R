@@ -1,12 +1,13 @@
 # Load the raw TRE study files (or a local synthetic `.RData` file in mock mode)
-# and build the five analysis-ready tables used by this pipeline:
+# and build the six analysis-ready tables used by this pipeline:
 #   - `transactions`    daily category spending and emissions (wide, dot suffixes)
 #   - `users`           latest dated app profile per participant, joined to frame and SCB registers
 #   - `survey`          latest submitted pre-treatment survey per participant (preferring complete ESI)
-#   - `monthly_incomes` bank income summed per participant x month x category
+#   - `monthly_incomes` bank income summed per participant x month x category (fallback and coverage)
+#   - `scb_incomes`     annual SCB LISA disposable income (SEK) per participant x year
 #   - `sampling_frame`  first demographics record per participant for sampling-IPW robustness
 #
-# In TRE mode, the five processed tables are written to `cache/` (sibling of
+# In TRE mode, the six processed tables are written to `cache/` (sibling of
 # `R/`) so subsequent runs can restore them via `11_read_cache.R`.
 
 .loader_dir = tryCatch(getSrcDirectory(function() {})[1], error = function(e) NA_character_)
@@ -92,6 +93,20 @@ if (.load_tre) {
   users[, sex := data.table::fcase(sex == "Kvinna", "female", sex == "Man", "male")]
   users[scb, on = "aid", c("Sun2020Niva", "pop_density") := .(i.Sun2020Niva, i.density)]
 
+  # Annual SCB LISA disposable income (`DispInk04`, 100-SEK units -> annual SEK)
+  # across `LISA_INCOME_YEARS` for window-weighted income matching.
+  scb_incomes = data.table::rbindlist(lapply(LISA_INCOME_YEARS, function(y) {
+    d = data.table::fread(file.path(scb_dir, paste0("JE_Lev_LISA_", y, ".txt")),
+                          select = c("LopNr", "DispInk04"))
+    d[, year := as.integer(y)]
+    d
+  }))
+  scb_incomes = merge(linkage, scb_incomes, by = "LopNr")
+  scb_incomes = scb_incomes[
+    !is.na(aid),
+    .(aid, year, annual_income = as.numeric(DispInk04) * 100)
+  ][!is.na(annual_income)]
+
   # Daily bank income: sum by participant, calendar month, and income category.
   daily_income = data.table::fread(file.path(
     data_dir, "konsumtionskollen", "handels-export-2025-01-13",
@@ -108,6 +123,7 @@ if (.load_tre) {
   data.table::setDF(users)
   data.table::setDF(survey)
   data.table::setDF(monthly_incomes)
+  data.table::setDF(scb_incomes)
   data.table::setDF(sampling_frame)
   rm(demographics, linkage, deso, deso_density, edu_level, scb, daily_income)
   invisible(gc())
@@ -146,6 +162,7 @@ if (.load_tre) {
   nanoparquet::write_parquet(users,           file.path(.cache_dir, "users.parquet"))
   nanoparquet::write_parquet(survey,          file.path(.cache_dir, "survey.parquet"))
   nanoparquet::write_parquet(monthly_incomes, file.path(.cache_dir, "monthly_incomes.parquet"))
+  nanoparquet::write_parquet(scb_incomes,     file.path(.cache_dir, "scb_incomes.parquet"))
   nanoparquet::write_parquet(sampling_frame,  file.path(.cache_dir, "sampling_frame.parquet"))
   message("Saved parquet cache: ", .cache_dir)
 }

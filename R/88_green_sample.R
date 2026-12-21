@@ -21,7 +21,12 @@ local({
     monthly_spending |> filter(aid %in% green_eligible),
     min_consumption = 1000
   )
-  green_pre_cc      = unique(green_months$aid)
+  green_pre_income  = unique(green_months$aid)
+  green_pre_cc      = compute_window_income(scb_incomes, monthly_incomes, green_months, green_pre_income) |>
+    filter(!is.na(monthly_income)) |>
+    pull(aid)
+  cat(sprintf("  Green sample: missing income (SCB and bank) removed %d aids\n",
+              length(green_pre_income) - length(green_pre_cc)))
   green_cc_excluded = compute_cc_excluded_aids(
     monthly_spending, green_pre_cc, green_months, CC_SHARE_THRESHOLD_DEFAULT
   )
@@ -38,7 +43,7 @@ local({
   cat(sprintf("  Green sample P99: %d personxcategory values capped\n", g_caps$n_capped_co2e))
 
   green_esi    = project_esi(survey, green_final_aids, esi_main)
-  green_ctrl   = build_control_data(users, monthly_incomes, green_months, green_final_aids)
+  green_ctrl   = build_control_data(users, scb_incomes, monthly_incomes, green_months, green_final_aids)
   green_target = build_target_data(users, green_em, green_esi, green_ctrl)
 
   esi_bin_row = function(d, label) {

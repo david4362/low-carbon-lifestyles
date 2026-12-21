@@ -1,4 +1,4 @@
-# Restore the processed TRE tables produced by `10_load_data.R` from the
+# Restore the six processed TRE tables produced by `10_load_data.R` from the
 # parquet cache in `cache/` (sibling of `R/`) without reading raw files.
 USING_REAL_DATA = FALSE
 
@@ -15,6 +15,7 @@ transactions    = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, 
 users           = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "users.parquet")))
 survey          = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "survey.parquet")))
 monthly_incomes = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "monthly_incomes.parquet")))
+scb_incomes     = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "scb_incomes.parquet")))
 sampling_frame  = as.data.frame(nanoparquet::read_parquet(file.path(.cache_dir, "sampling_frame.parquet")))
 
 broad_cat    = read.csv(file.path(.project_dir, "broad-category.csv"),    stringsAsFactors = FALSE)

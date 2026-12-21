@@ -289,24 +289,70 @@ ctrl_var_names = function(control_data) {
   factor(values, levels = c(ref, setdiff(all_levels, ref)))
 }
 
-build_control_data = function(users, monthly_incomes, months, aids) {
-  # Average each participant's monthly income across the selected months so
-  # this control remains comparable across analyses with different window lengths.
-  income_levels = monthly_incomes |>
+# Compute each participant's linear monthly income (SEK) across their selected
+# months using annual SCB LISA disposable income (`DispInk04 * 100 / 12`)
+# weighted by the calendar years spanned by the window. Months outside
+# `LISA_INCOME_YEARS` (for example, 2024 months when LISA income ends at 2023)
+# use the nearest boundary LISA year. When a participant lacks SCB income for
+# all window months, fall back to their mean monthly bank income from
+# `monthly_incomes` over the same selected months. Consumed by
+# `20_filter_data.R`, `30_stat_vars.R`, `35_descriptives.R`,
+# `83_uncategorized_sensitivity.R`, and `88_green_sample.R`.
+compute_window_income = function(scb_incomes, monthly_incomes, months, aids) {
+  min_scb_year = min(LISA_INCOME_YEARS)
+  max_scb_year = max(LISA_INCOME_YEARS)
+
+  scb_monthly = months |>
+    filter(aid %in% aids) |>
+    mutate(
+      cal_year = lubridate::year(date),
+      scb_year = pmin(pmax(cal_year, min_scb_year), max_scb_year)
+    ) |>
+    left_join(scb_incomes, by = c("aid", "scb_year" = "year")) |>
+    mutate(scb_monthly_sek = annual_income / 12) |>
+    group_by(aid) |>
+    summarise(
+      scb_monthly_income = if (all(is.na(scb_monthly_sek))) NA_real_ else mean(scb_monthly_sek, na.rm = TRUE),
+      scb_months_exact   = sum(!is.na(scb_monthly_sek) & cal_year == scb_year),
+      scb_months_carried = sum(!is.na(scb_monthly_sek) & cal_year != scb_year),
+      .groups            = "drop"
+    )
+
+  kk_monthly = monthly_incomes |>
     filter(aid %in% aids) |>
     semi_join(months, by = c("aid", "date")) |>
     group_by(aid, date) |>
     summarise(income = sum(income, na.rm = TRUE), .groups = "drop") |>
     group_by(aid) |>
     summarise(
-      monthly_income = if (all(is.na(income))) NA_real_ else mean(income, na.rm = TRUE),
-      .groups = "drop"
-    ) |>
+      kk_monthly_income = if (all(is.na(income))) NA_real_ else mean(income, na.rm = TRUE),
+      .groups           = "drop"
+    )
+
+  tibble(aid = unique(aids)) |>
+    left_join(scb_monthly, by = "aid") |>
+    left_join(kk_monthly,  by = "aid") |>
     mutate(
-      income_missing  = is.na(monthly_income),
-      income_centered = monthly_income - mean(monthly_income, na.rm = TRUE)
-    ) |>
-    select(aid, income_centered, income_missing)
+      scb_months_exact   = replace_na(scb_months_exact,   0L),
+      scb_months_carried = replace_na(scb_months_carried, 0L),
+      monthly_income     = if_else(!is.na(scb_monthly_income), scb_monthly_income, kk_monthly_income),
+      income_source      = case_when(
+        !is.na(scb_monthly_income) & scb_months_carried == 0L ~ "scb_window_match",
+        !is.na(scb_monthly_income) & scb_months_exact   >  0L ~ "scb_partial_carryforward",
+        !is.na(scb_monthly_income)                            ~ "scb_carryforward_only",
+        !is.na(kk_monthly_income)                             ~ "kk_fallback",
+        TRUE                                                  ~ "missing"
+      )
+    )
+}
+
+build_control_data = function(users, scb_incomes, monthly_incomes, months, aids) {
+  # Linear monthly income (SEK) centered on the analytical sample mean, with no
+  # missing-income indicator because participants without SCB or bank income are
+  # excluded from the sample.
+  income_levels = compute_window_income(scb_incomes, monthly_incomes, months, aids) |>
+    mutate(income_centered = monthly_income - mean(monthly_income, na.rm = TRUE)) |>
+    select(aid, income_centered)
 
   users |>
     filter(aid %in% aids) |>
@@ -329,11 +375,6 @@ build_control_data = function(users, monthly_incomes, months, aids) {
     left_join(.age_group_table(), by = "age") |>
     select(-age) |>
     mutate(
-      # Mean-impute missing bank income to 0 (centered mean) alongside an
-      # explicit missing-income indicator so unlinked-income participants stay
-      # in the regression sample.
-      income_missing  = as.integer(replace_na(income_missing, TRUE)),
-      income_centered = replace_na(income_centered, 0),
       education = .set_reference_factor(
         education, "Grundskola",
         c("Grundskola", "Gymnasium", "Eftergymnasial <2 år", "Eftergymnasial >=2 år", "Forskare")

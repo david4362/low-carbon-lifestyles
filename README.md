@@ -15,7 +15,8 @@ Key input objects expected after the data-loading step:
 | `transactions` | Daily spending and emissions per participant, in wide dot-suffixed category columns (`full_data_prerecats_postt_260121.dta`) |
 | `survey` | Latest submitted pre-treatment survey response per participant, preferring complete ESI items |
 | `users` | Latest dated app profile per participant, joined to sampling-frame demographics and SCB education and density |
-| `monthly_incomes` | Bank income aggregated by participant, calendar month, and category |
+| `monthly_incomes` | Bank income aggregated by participant, calendar month, and category (fallback when SCB income is absent, and account-coverage checks) |
+| `scb_incomes` | Annual SCB LISA disposable income (`DispInk04 * 100`, SEK/yr) per participant and year (`2018`–`2023`) |
 | `sampling_frame` | First demographics record per participant for sampling-IPW robustness |
 
 Static lookups at the project root: `broad-category.csv`, `broad-category-kr.csv`, `categories.csv`, `deso_2018_density.csv`.
@@ -45,17 +46,17 @@ The pipeline is orchestrated by `R/master_analysis.R`, which sources every numbe
 | File | Description |
 |---|---|
 | `master_analysis.R` | Runs the numbered scripts in strict numerical order, creates a timestamped `output/` directory and `run.log`, renders CSV tables to PNGs, and optionally syncs exports to `results/` |
-| `00_constants.R` | Single source of truth: TRE paths, cache filenames, `AVIATION_CO2E_PER_SEK`, category lists, lifestyle definitions, label maps, shared color palettes, and analytical thresholds |
+| `00_constants.R` | Single source of truth: TRE paths, cache filenames, `LISA_INCOME_YEARS`, `AVIATION_CO2E_PER_SEK`, category lists, lifestyle definitions, label maps, shared color palettes, and analytical thresholds |
 | `01_run_logging.R` | Creates unique timestamped run directories and records console output, conditions, step boundaries, and script checksums |
-| `02_utils.R` | Reusable helpers: person-level aggregation, P99 target selection and winsorization, non-focal intensity helpers, uncategorized-window selector, HC3 regression (`fit_robust`), control-data builder, and ESI construction/projection |
+| `02_utils.R` | Reusable helpers: person-level aggregation, P99 target selection and winsorization, non-focal intensity helpers, uncategorized-window selector, window-weighted SCB income helper with bank fallback (`compute_window_income`), HC3 regression (`fit_robust`), control-data builder, and ESI construction/projection |
 | `03_csv_table_png.R` | Renders CSV output tables as PNG images for quick inspection |
-| `10_load_data.R` | Self-contained data loader: reads raw TRE files, deduplicates and joins tables, applies the aviation override, and writes `cache/` (or loads a local synthetic `.RData` file in mock mode) |
-| `11_read_cache.R` | Restores the five processed TRE tables from `cache/` and reloads the category lookup CSVs |
-| `20_filter_data.R` | Aggregates daily transactions to monthly spending and emissions and applies the analytical inclusion criteria and 12-month window selection |
+| `10_load_data.R` | Self-contained data loader: reads raw TRE files (including LISA 2018–2023 `DispInk04`), deduplicates and joins tables, applies the aviation override, and writes `cache/` (or loads a local synthetic `.RData` file in mock mode) |
+| `11_read_cache.R` | Restores the six processed TRE tables from `cache/` and reloads the category lookup CSVs |
+| `20_filter_data.R` | Aggregates daily transactions to monthly spending and emissions and applies the analytical inclusion criteria (including observed SCB or bank income) and 12-month window selection |
 | `25_sample_flow.R` | Applies the credit-card-transfer exclusion (>30% share) and exports sequential inclusion counts (`sample_flow.csv`) |
-| `30_stat_vars.R` | Builds ESI (factor analysis on 3 survey items), control variables, and lifestyle indicators (`no_car`, `no_flying`, `no_meat`) |
+| `30_stat_vars.R` | Builds ESI (factor analysis on 3 survey items), control variables (linear mean-centered monthly income without a missingness dummy), and lifestyle indicators (`no_car`, `no_flying`, `no_meat`) |
 | `32_apply_p99_caps.R` | Caps annual person-category totals at the 99th percentile for `_other` and financial categories (`p99_cap_thresholds.csv`) |
-| `35_descriptives.R` | Exports Table 1, control descriptives, ESI reliability diagnostics and histogram, and indirect-residual KS tests |
+| `35_descriptives.R` | Exports Table 1, control descriptives, `income_source_audit.csv`, ESI reliability diagnostics and histogram, and indirect-residual KS tests |
 | `40_interactions.R` | Fits additive and ESI x lifestyle interaction models (3 lifestyles x {total, direct, indirect}) for CO2e and SEK with HC3 SEs and formatted stargazer text tables |
 | `50_regressions.R` | Per-category interaction regressions decomposing indirect effects across broad and leaf categories |
 | `55_benchmark_baselines.R` | Computes the proportional re-spending benchmark (`rebound_benchmark.csv`) and non-adopter baseline footprints (`non_adopter_baselines.csv`) |
@@ -117,7 +118,7 @@ See [`TRE_REVIEW_RUNBOOK.md`](TRE_REVIEW_RUNBOOK.md) for preflight checks, outpu
 
 ### Processed-data caches
 
-Parquet cache files live in `cache/` at the project root (sibling of `R/` and `output/`). When all five main cache files (`transactions.parquet`, `users.parquet`, `survey.parquet`, `monthly_incomes.parquet`, and `sampling_frame.parquet`) exist in `cache/` in TRE or auto-TRE mode, `R/master_analysis.R` and `tools/preflight_check.R` run `R/11_read_cache.R` instead of `R/10_load_data.R`. Step 87 caches its processed alternative transaction table in the same `cache/` directory as `transactions_norecats.parquet`. Delete the corresponding `.parquet` file(s) (or remove `cache/`) to force a rebuild after changing raw inputs or loader code.
+Parquet cache files live in `cache/` at the project root (sibling of `R/` and `output/`). When all six main cache files (`transactions.parquet`, `users.parquet`, `survey.parquet`, `monthly_incomes.parquet`, `scb_incomes.parquet`, and `sampling_frame.parquet`) exist in `cache/` in TRE or auto-TRE mode, `R/master_analysis.R` and `tools/preflight_check.R` run `R/11_read_cache.R` instead of `R/10_load_data.R`. Step 87 caches its processed alternative transaction table in the same `cache/` directory as `transactions_norecats.parquet`. Delete the corresponding `.parquet` file(s) (or remove `cache/`) to force a rebuild after changing raw inputs or loader code.
 
 **Caches contain participant-level study data.** Keep `cache/` inside the TRE. Do not commit, sync, export, or send cached files to an LLM service.
 
@@ -164,7 +165,7 @@ Key analysis files include:
 - **Regression tables**: `interaction regressions {co2e,kr}.{csv,txt}`, `additive regressions {co2e,kr}.{csv,txt}`, `esi marginal effects {co2e,kr}.csv`, `category regression {co2e,kr}.csv`
 - **Main figures**: `Waterfall.png`, `Waterfall_pres_main.png`, `Waterfall_pres_esi.png`, `Residuals distribution.png`, `category_decomposition_esi.png`
 - **SI figures**: `S7 detailed {co2e,kr}.png`, `esi_distribution.png`, `si_forest_*.png`, `si_threshold_sensitivity.png`, `interaction_plot.png`, `lifestyle_overlap_venn.png`
-- **Descriptive tables**: `table1_continuous.csv`, `table1_categorical.csv`, `table4_controls_descriptives.csv`, `sample_flow.csv`
+- **Descriptive tables**: `table1_continuous.csv`, `table1_categorical.csv`, `table4_controls_descriptives.csv`, `income_source_audit.csv`, `sample_flow.csv`
 - **Robustness outputs**: `ipw_robustness.csv`, `robustness_sampling_ipw*.csv`, `rebound_benchmark.csv`, `benchmark_bootstrap.csv`, `sensitivity_*.csv`, `deferred_consumption_extended_window.csv`, `equivalence_tests.csv`, `income_lifestyle_interactions.csv`, `robustness_green_sample*.csv`, `robustness_recategorized*.csv`, `robustness_diet_definitions*.csv`
 - **Reviewer audits**: `account_coverage_*.csv`, `review_sample_model_audit.csv`, `review_model_missingness.csv`, `review_benchmark_components.csv`, `review_spending_category_audit.csv`, `sensitivity_uncat_window_audit.csv`, and `sensitivity_uncat_model_status.csv`
 

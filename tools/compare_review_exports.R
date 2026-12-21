@@ -16,6 +16,7 @@ files <- list(
   "table1_continuous.csv" = c("Variable"),
   "table1_categorical.csv" = c("Variable"),
   "table4_controls_descriptives.csv" = c("measure"),
+  "income_source_audit.csv" = c("income_source"),
   "lifestyle_overlap.csv" = c("no_car", "no_flying", "no_meat"),
   "lifestyle_overlap_summary.csv" = c("group"),
   "lifestyle_major_city.csv" = c("group"),

@@ -28,7 +28,7 @@ env_alpha_no8  = selected_survey |> select(array3_9, array3_11) |> .alpha_quiet(
 env_alpha_no9  = selected_survey |> select(array3_8, array3_11) |> .alpha_quiet()
 env_alpha_no11 = selected_survey |> select(array3_8, array3_9)  |> .alpha_quiet()
 
-control_data = build_control_data(selected_users, selected_incomes,
+control_data = build_control_data(selected_users, scb_incomes, selected_incomes,
                                   selected_months, selected_aids)
 target_data  = build_target_data(selected_users, selected_emissions,
                                  esi, control_data)

@@ -241,6 +241,8 @@ local({
   nanoparquet::write_parquet(data.frame(aid = "fixture", randomsample = 1), file.path(fixture, "cache", "users.parquet"))
   nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "survey.parquet"))
   nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "monthly_incomes.parquet"))
+  nanoparquet::write_parquet(data.frame(aid = "fixture", year = 2023L, annual_income = 300000),
+                             file.path(fixture, "cache", "scb_incomes.parquet"))
   nanoparquet::write_parquet(data.frame(aid = "fixture"), file.path(fixture, "cache", "sampling_frame.parquet"))
   writeLines('stop("fixture reached filtering")', file.path(fixture, "R", "20_filter_data.R"))
   warm_commands = c(

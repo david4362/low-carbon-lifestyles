@@ -8,8 +8,14 @@
 TRE_ROOT = file.path("/safe", "data", "studie_konsumtion_och_attityder")
 CACHE_FILES = c(
   "transactions.parquet", "users.parquet", "survey.parquet",
-  "monthly_incomes.parquet", "sampling_frame.parquet"
+  "monthly_incomes.parquet", "scb_incomes.parquet", "sampling_frame.parquet"
 )
+
+# Calendar years of SCB LISA files carrying disposable income (`DispInk04`,
+# 100-SEK units). `JE_Lev_LISA_2024.txt` carries education only because
+# register income lags by one year. Consumed by `10_load_data.R` and
+# `compute_window_income()` in `02_utils.R`.
+LISA_INCOME_YEARS = 2018:2023
 
 # Canonical aviation emission intensity (kg CO2e per SEK): 0.08 kg CO2/pkm
 # combustion with a 1.5 non-CO2 uplift and 20% upstream emissions, divided by

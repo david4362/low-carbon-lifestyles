@@ -13,7 +13,7 @@ local({
     ctrl = if (moderator_var == "major_city") {
       setdiff(ctrl_vars, "major_city")
     } else if (moderator_var == "factor(income_quartile)") {
-      setdiff(ctrl_vars, c("income_centered", "income_missing"))
+      setdiff(ctrl_vars, "income_centered")
     } else {
       ctrl_vars
     }

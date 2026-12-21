@@ -1,19 +1,21 @@
-# Compute descriptive tables, reliability diagnostics for environmental
-# self-identity, and Kolmogorov-Smirnov tests on indirect-emission residuals.
-# Writes `table1_continuous.csv`, `table1_categorical.csv`,
-# `table4_controls_descriptives.csv`, `esi_distribution.png`, and
+# Compute descriptive tables, income-source audit counts, reliability
+# diagnostics for environmental self-identity, and Kolmogorov-Smirnov tests on
+# indirect-emission residuals. Writes `table1_continuous.csv`,
+# `table1_categorical.csv`, `table4_controls_descriptives.csv`,
+# `income_source_audit.csv`, `esi_distribution.png`, and
 # `distributional_ks_tests.csv` to `output`.
 #
 # Unit of observation:
 #   - `desc_data`, `person_indirect`: one row per analytical participant
 
-income_monthly_selected <- monthly_incomes |>
-  filter(aid %in% selected_aids) |>
-  group_by(aid, date) |>
-  summarise(income = sum(income, na.rm = TRUE), .groups = "drop") |>
-  semi_join(selected_months, by = c("aid", "date")) |>
-  group_by(aid) |>
-  summarise(monthly_income_selected_months = mean(income, na.rm = TRUE), .groups = "drop")
+income_monthly_selected = compute_window_income(
+  scb_incomes, monthly_incomes, selected_months, selected_aids
+) |>
+  transmute(
+    aid,
+    monthly_income_selected_months = monthly_income,
+    income_source
+  )
 
 person_emissions <- aggregate_person_co2e(selected_emissions) |>
   transmute(aid, total_co2e = total)
@@ -96,7 +98,19 @@ write.csv(
   control_descriptives |> pivot_longer(everything(), names_to = "measure", values_to = "value"),
   file.path(output, "table4_controls_descriptives.csv"), row.names = FALSE
 )
-cat("  Saved: table1_continuous.csv, table1_categorical.csv, table4_controls_descriptives.csv\n")
+
+income_source_audit = desc_data |>
+  count(income_source, name = "participants") |>
+  mutate(share = participants / sum(participants))
+write.csv(income_source_audit, file.path(output, "income_source_audit.csv"), row.names = FALSE)
+cat("  Income source breakdown:\n")
+for (i in seq_len(nrow(income_source_audit))) {
+  cat(sprintf("    %-26s %d (%.1f%%)\n",
+              income_source_audit$income_source[i],
+              income_source_audit$participants[i],
+              100 * income_source_audit$share[i]))
+}
+cat("  Saved: table1_continuous.csv, table1_categorical.csv, table4_controls_descriptives.csv, income_source_audit.csv\n")
 
 # Print reliability diagnostics for environmental self-identity and plot its
 # standardized distribution.

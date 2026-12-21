@@ -452,10 +452,29 @@ sampling_frame <- tibble(
   efid = c(aids, sprintf("frame_%06d", seq_len(frame_n - N_USERS)))
 )
 
+cat("  Creating annual SCB LISA incomes...\n")
+
+scb_years <- 2018:2023
+# Reserve a small set of synthetic participants without SCB income (to exercise
+# the bank-income fallback) and a tiny set without either income source (to
+# exercise the missing-income exclusion filter).
+no_both_aids <- tail(aids, 8)
+kk_only_aids <- aids[(N_USERS - 37):(N_USERS - 8)]
+scb_aids <- setdiff(aids, c(no_both_aids, kk_only_aids))
+scb_base <- setNames(base_income, aids)[scb_aids]
+
+scb_incomes <- tibble(
+  aid = rep(scb_aids, each = length(scb_years)),
+  year = rep(as.integer(scb_years), length(scb_aids)),
+  annual_income = rep(unname(scb_base) * 12, each = length(scb_years)) *
+    runif(length(scb_aids) * length(scb_years), 0.95, 1.05)
+)
+monthly_incomes <- monthly_incomes |> filter(!(aid %in% no_both_aids))
+
 OUTPUT_FILE <- if (exists("OUTPUT_FILE")) OUTPUT_FILE else "default_filter.RData"
 cat(sprintf("\nSaving to %s...\n", OUTPUT_FILE))
 
-save(transactions, survey, users, monthly_incomes, sampling_frame,
+save(transactions, survey, users, monthly_incomes, scb_incomes, sampling_frame,
      file = OUTPUT_FILE)
 
 cat(sprintf("Done! File size: %.1f MB\n", file.info(OUTPUT_FILE)$size / 1024^2))
@@ -464,6 +483,7 @@ cat(sprintf("  transactions: %d x %d\n", nrow(transactions), ncol(transactions))
 cat(sprintf("  users: %d x %d\n", nrow(users), ncol(users)))
 cat(sprintf("  survey: %d x %d\n", nrow(survey), ncol(survey)))
 cat(sprintf("  monthly_incomes: %d x %d\n", nrow(monthly_incomes), ncol(monthly_incomes)))
+cat(sprintf("  scb_incomes: %d x %d\n", nrow(scb_incomes), ncol(scb_incomes)))
 cat(sprintf("  sampling_frame: %d x %d\n", nrow(sampling_frame), ncol(sampling_frame)))
 cat("\nTo run the pipeline:\n")
 cat('  source("R/master_analysis.R")\n')

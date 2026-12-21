@@ -83,16 +83,18 @@ selected_months = select_uncat_months(
 # Apply the sequential sample-inclusion criteria and record each filter's
 # excluded participant set for `25_sample_flow.R` and `83_uncategorized_sensitivity.R`.
 all_aids = unique(users$aid)
+window_income_all = compute_window_income(scb_incomes, monthly_incomes, selected_months, all_aids)
 filter_sets = list(
   valid_aids_adults            = users |> filter(profile.field_profile_household_adults <= max_adults) |> pull(aid) |> unique(),
   valid_aids_consecutivemonths = monthly_spending |> semi_join(selected_months, by = c("aid", "date")) |> pull(aid) |> unique(),
   random_sample                = users |> filter(randomsample == 1) |> pull(aid) |> unique(),
   not_unknown_edu              = users |> filter(Sun2020Niva != 999) |> pull(aid) |> unique(),
+  valid_aids_income            = window_income_all |> filter(!is.na(monthly_income)) |> pull(aid),
   all_aids                     = all_aids
 )
 
 filtered      = lapply(filter_sets, function(keep) sort(setdiff(all_aids, keep)))
 selected_aids = Reduce(intersect, filter_sets)
 
-rm(selected_transactions, all_aids, filter_sets)
+rm(selected_transactions, all_aids, window_income_all, filter_sets)
 invisible(gc())

@@ -86,8 +86,8 @@ with_run_log(.run_log_connection, {
   }
   output = RUN_OUTPUT_DIR
   cat("Loaded data source:", if (USING_REAL_DATA) "TRE" else "mock", "\n")
-  cat(sprintf("  Users: %d | Transactions: %d | Survey: %d | Income records: %d\n",
-              nrow(users), nrow(transactions), nrow(survey), nrow(monthly_incomes)))
+  cat(sprintf("  Users: %d | Transactions: %d | Survey: %d | SCB income records: %d | Bank income records: %d\n",
+              nrow(users), nrow(transactions), nrow(survey), nrow(scb_incomes), nrow(monthly_incomes)))
   cat("\n  Sample structure (randomsample values):\n")
   print(table(users$randomsample, useNA = "always"))
   cat("\n")
@@ -258,7 +258,8 @@ with_run_log(.run_log_connection, {
       "si_forest_robustness.png", "si_threshold_sensitivity.png",
       "lifestyle_overlap_venn.png",
       "sample_flow.csv", "table1_continuous.csv", "table1_categorical.csv",
-      "table4_controls_descriptives.csv", "table5_esi_distribution_with_green.csv",
+      "table4_controls_descriptives.csv", "income_source_audit.csv",
+      "table5_esi_distribution_with_green.csv",
       "distributional_ks_tests.csv", "rebound_benchmark.csv",
       "benchmark_bootstrap.csv", "non_adopter_baselines.csv",
       "waterfall_stage_components.csv", "waterfall_rebound_values.csv",

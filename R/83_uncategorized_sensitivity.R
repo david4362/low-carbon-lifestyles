@@ -11,7 +11,7 @@ local({
   # Start from participants passing all non-window filters (single-adult
   # household, random sample, known education).
   fixed_ids = unique(users$aid)
-  for (name in setdiff(names(sample_flow_data), "valid_aids_consecutivemonths")) {
+  for (name in setdiff(names(sample_flow_data), c("valid_aids_consecutivemonths", "valid_aids_income"))) {
     fixed_ids = setdiff(fixed_ids, sample_flow_data[[name]])
   }
 
@@ -34,6 +34,9 @@ local({
     )
 
     eligible_ids = intersect(fixed_ids, unique(months$aid))
+    eligible_ids = compute_window_income(scb_incomes, monthly_incomes, months, eligible_ids) |>
+      filter(!is.na(monthly_income)) |>
+      pull(aid)
     excluded_cc  = compute_cc_excluded_aids(
       candidate_spending, eligible_ids, months, CC_SHARE_THRESHOLD_DEFAULT
     )
@@ -109,7 +112,9 @@ local({
     }
 
     sensitivity_users    = users |> filter(aid %in% eligible_ids)
-    sensitivity_controls = build_control_data(sensitivity_users, monthly_incomes, months, eligible_ids)
+    sensitivity_controls = build_control_data(
+      sensitivity_users, scb_incomes, monthly_incomes, months, eligible_ids
+    )
     sensitivity_targets  = build_target_data(sensitivity_users, emissions, sensitivity_esi, sensitivity_controls)
     caps                 = apply_p99_caps(emissions, spending)
 

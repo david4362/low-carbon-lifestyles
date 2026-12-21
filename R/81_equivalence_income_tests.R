@@ -81,9 +81,9 @@ equivalence_tests = bind_rows(equiv_rows)
 write.csv(equivalence_tests, file.path(output, "equivalence_tests.csv"), row.names = FALSE)
 cat("  Saved: equivalence_tests.csv\n\n")
 
-# Standardize centered income by the SD among participants with observed income;
-# retain `income_missing` so mean-imputed rows do not distort the income slope.
-inc_sd = sd(person_co2e$income_centered[person_co2e$income_missing == 0], na.rm = TRUE)
+# Standardize centered monthly income to unit SD for the income x lifestyle
+# interaction models.
+inc_sd = sd(person_co2e$income_centered, na.rm = TRUE)
 person_co2e$income_z <- person_co2e$income_centered / inc_sd
 
 .income_formula = function(outcome, lifestyle) {

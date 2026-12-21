@@ -25,6 +25,7 @@ filter_labels = c(
   valid_aids_consecutivemonths = "<12 consecutive qualifying months",
   random_sample                = "Not in random sample",
   not_unknown_edu              = "Unknown education level",
+  valid_aids_income            = "Missing income (SCB and bank)",
   all_aids                     = "Missing data across sources"
 )
 

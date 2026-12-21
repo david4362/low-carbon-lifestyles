@@ -38,9 +38,9 @@ The main loader reads `full_data_prerecats_postt_260121.dta`. `R/87_recategorize
 
 ## Keep and refresh the processed-data caches
 
-Parquet cache files are stored in `cache/` at the project root, as a sibling of `R/` and `output/`. `R/10_load_data.R` writes `transactions.parquet`, `users.parquet`, `survey.parquet`, `monthly_incomes.parquet`, and `sampling_frame.parquet` there after raw loading, deduplication, SCB register joins, monthly income aggregation, and the aviation override. `R/87_recategorized_robustness.R` caches its processed alternative transaction table as `cache/transactions_norecats.parquet` before sample filtering and P99 caps. `broad-category.csv` and `broad-category-kr.csv` are always read directly from the project root.
+Parquet cache files are stored in `cache/` at the project root, as a sibling of `R/` and `output/`. `R/10_load_data.R` writes `transactions.parquet`, `users.parquet`, `survey.parquet`, `monthly_incomes.parquet`, `scb_incomes.parquet`, and `sampling_frame.parquet` there after raw loading, deduplication, SCB register joins (including LISA 2018–2023 `DispInk04`), monthly bank-income aggregation, and the aviation override. `R/87_recategorized_robustness.R` caches its processed alternative transaction table as `cache/transactions_norecats.parquet` before sample filtering and P99 caps. `broad-category.csv` and `broad-category-kr.csv` are always read directly from the project root.
 
-When all five main Parquet files exist in `cache/`, `tools/preflight_check.R` and `R/master_analysis.R` run `R/11_read_cache.R` instead of `R/10_load_data.R`. Changes to raw files or loader code are not detected automatically: delete the affected `.parquet` file(s) (or remove `cache/`) to force a rebuild on the next run. All files under `cache/` contain participant-level data and must stay inside the TRE.
+When all six main Parquet files exist in `cache/`, `tools/preflight_check.R` and `R/master_analysis.R` run `R/11_read_cache.R` instead of `R/10_load_data.R`. Changes to raw files or loader code are not detected automatically: delete the affected `.parquet` file(s) (or remove `cache/`) to force a rebuild on the next run. All files under `cache/` contain participant-level data and must stay inside the TRE.
 
 ## Use the diagnostic log after a failure
 
@@ -50,7 +50,8 @@ The log records R console output, messages and warnings that reach the runner, t
 
 ## Review the new outputs
 
-- Use `sample_flow.csv` and `review_sample_model_audit.csv` to check the credit-card exclusion, eligible sample, and each fitted model's complete-case N. The manuscript's current claims are included as comparison values, not assumed to be correct.
+- Use `sample_flow.csv` and `review_sample_model_audit.csv` to check the missing-income exclusion (`valid_aids_income`), credit-card exclusion, eligible sample, and each fitted model's complete-case N. The manuscript's current claims are included as comparison values, not assumed to be correct.
+- Use `income_source_audit.csv` to check how many analytical participants received exact calendar-year SCB LISA income (`scb_window_match`), partial or full 2023 carry-forward (`scb_partial_carryforward`, `scb_carryforward_only`), or bank-income fallback (`kk_fallback`).
 - Use `review_model_missingness.csv` to identify which model variables have missing values. It contains aggregate counts, not participant identifiers.
 - Use `account_coverage_descriptives.csv` and `account_coverage_balance.csv` to review account counts by lifestyle and associations with ESI. Use `account_coverage_robustness.csv` for account-adjusted, account-stratified, and spending-to-income-restricted models.
 - Read `account_coverage_model_status.csv` before interpreting those models. It records skipped, failed, and incomplete specifications. Strata with fewer than 30 complete cases and account fixed-effect models with fewer than two account groups are explicitly logged as skipped. Non-positive account counts are treated as missing.

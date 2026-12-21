@@ -19,11 +19,13 @@ monthly_emissions = monthly_spending
 monthly_emissions$category <- "other.co2e"
 monthly_emissions$co2e     <- 1
 monthly_incomes = data.frame(aid = character(), date = as.Date(character()), income = numeric())
+scb_incomes     = data.frame(aid = LETTERS[1:6], year = 2022L, annual_income = 360000)
 sample_flow_data = list(
   valid_aids_adults            = character(),
   valid_aids_consecutivemonths = character(),
   random_sample                = "F",
   not_unknown_edu              = character(),
+  valid_aids_income            = character(),
   all_aids                     = character()
 )
 selected_aids = c("A", "B", "C")
@@ -49,12 +51,18 @@ select_uncat_months = function(monthly_spending, threshold, window, min_consumpt
     data.frame(aid = id, date = dates[start:(start + 11L)])
   }))
 }
+compute_window_income = function(scb_incomes, monthly_incomes, months, aids) {
+  data.frame(
+    aid = unique(aids),
+    monthly_income = ifelse(unique(aids) %in% scb_incomes$aid, 30000, NA_real_)
+  )
+}
 compute_cc_excluded_aids = function(monthly_spending, aids, months, threshold) intersect(aids, "E")
 project_esi = function(survey, aids, esi_main) {
   projection_calls <<- union(projection_calls, aids)
   data.frame(aid = aids, esi = 0)
 }
-build_control_data = function(users, monthly_incomes, months, aids) {
+build_control_data = function(users, scb_incomes, monthly_incomes, months, aids) {
   control_windows[[length(control_windows) + 1L]] <<- months
   data.frame(aid = aids, x = seq_along(aids))
 }
@@ -122,6 +130,13 @@ projection_calls = character()
 invisible(capture.output(source("83_uncategorized_sensitivity.R")))
 stopifnot(!"D" %in% projection_calls)
 survey = original_survey
+
+original_scb_incomes = scb_incomes
+scb_incomes = scb_incomes[scb_incomes$aid != "D", , drop = FALSE]
+invisible(capture.output(source("83_uncategorized_sensitivity.R")))
+no_inc_audit = read.csv(file.path(output, "sensitivity_uncat_window_audit.csv"))
+stopifnot(no_inc_audit$eligible_n[no_inc_audit$threshold == 0.15] == 3L)
+scb_incomes = original_scb_incomes
 
 original_selector = select_uncat_months
 select_uncat_months = function(monthly_spending, threshold, window, min_consumption) {

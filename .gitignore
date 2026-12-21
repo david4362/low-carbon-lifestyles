@@ -47,6 +47,7 @@ output/
 output_test/
 cache/
 results/
+archive/
 
 # Temporary analysis scripts
 scratch/

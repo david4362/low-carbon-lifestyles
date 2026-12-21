@@ -72,7 +72,7 @@ with_run_log(.pf_log_connection, {
   # Check that every required table exists in memory.
   cat("\n[3/3] Required objects:\n")
   .pf_required = c("users", "survey", "transactions", "monthly_incomes",
-                   "sampling_frame", "broad_cat", "broad_cat_kr")
+                   "scb_incomes", "sampling_frame", "broad_cat", "broad_cat_kr")
   .pf_problems = character(0)
 
   for (nm in .pf_required) {
@@ -95,6 +95,7 @@ with_run_log(.pf_log_connection, {
                         "profile.field_food_diet"),
     survey          = c("aid", "array3_8", "array3_9", "array3_11"),
     monthly_incomes = c("aid", "date", "category", "income"),
+    scb_incomes     = c("aid", "year", "annual_income"),
     broad_cat       = c("category", "broad_category"),
     broad_cat_kr    = c("category", "broad_category")
   )
@@ -118,6 +119,15 @@ with_run_log(.pf_log_connection, {
   for (nm in c("users", "survey")) {
     if (exists(nm) && "aid" %in% names(get(nm)) && anyDuplicated(get(nm)$aid)) {
       .pf_problems = c(.pf_problems, paste(nm, "has duplicate participant IDs"))
+    }
+  }
+  if (exists("scb_incomes") && all(c("aid", "year", "annual_income") %in% names(scb_incomes))) {
+    .pf_scb_years = sort(unique(scb_incomes$year))
+    cat("  OK scb_incomes years: ", paste(.pf_scb_years, collapse = ", "),
+        " (", format(length(unique(scb_incomes$aid)), big.mark = ","), " unique aids)\n", sep = "")
+    if (!all(LISA_INCOME_YEARS %in% .pf_scb_years)) {
+      .pf_problems = c(.pf_problems, paste("scb_incomes missing LISA years:",
+                                           paste(setdiff(LISA_INCOME_YEARS, .pf_scb_years), collapse = ", ")))
     }
   }
   if (isTRUE(.pf_real) && exists("data_dir")) {
@@ -171,5 +181,5 @@ with_run_log(.pf_log_connection, {
 
   suppressWarnings(rm(.pf_root, .pf_r_dir, .pf_output, .pf_log_connection, .pf_src,
                       .pf_real, .pf_required, .pf_problems, .pf_columns, .pf_missing,
-                      .pf_date, .pf_need_cols, .pf_has, .pf_mode, .pf_cache_dir, .pf_use_cache))
+                      .pf_date, .pf_scb_years, .pf_need_cols, .pf_has, .pf_mode, .pf_cache_dir, .pf_use_cache))
 })
