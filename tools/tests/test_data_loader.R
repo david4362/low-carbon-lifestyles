@@ -402,14 +402,6 @@ local({
                          encodeString(file.path(sandbox, "absent"), quote = '"'),
                          constants, fixed = TRUE)
   writeLines(constants_absent, "R/00_constants.R")
-  Sys.unsetenv("MOCK_DATA_FILE")
-  fallback = new.env(parent = globalenv())
-  invisible(capture.output(source("R/00_constants.R", local = fallback, keep.source = TRUE)))
-  invisible(capture.output(source("R/12_load_mock.R", local = fallback, keep.source = TRUE)))
-  stopifnot(!fallback$USING_REAL_DATA, !dir.exists(cache),
-            identical(fallback$.mock_file, file.path(sandbox, "default_filter.RData")))
-
-  # Verify that `R/default_filter.RData` takes precedence over a root copy and
   auto_pf = run_preflight("auto")
   for (pf in list(mock_pf, auto_pf)) {
     stopifnot(is.null(attr(pf, "status")),
@@ -420,6 +412,14 @@ local({
 
   # Verify that `12_load_mock.R` finds `default_filter.RData` in the project
   # root when `MOCK_DATA_FILE` is unset.
+  Sys.unsetenv("MOCK_DATA_FILE")
+  fallback = new.env(parent = globalenv())
+  invisible(capture.output(source("R/00_constants.R", local = fallback, keep.source = TRUE)))
+  invisible(capture.output(source("R/12_load_mock.R", local = fallback, keep.source = TRUE)))
+  stopifnot(!fallback$USING_REAL_DATA, !dir.exists(cache),
+            identical(fallback$.mock_file, file.path(sandbox, "default_filter.RData")))
+
+  # Verify that `R/default_filter.RData` takes precedence over a root copy and
   # sourcing from `R/` still finds lookup tables at the project root.
   stopifnot(file.copy("mock.RData", "R/default_filter.RData"))
   setwd("R")
